@@ -1,0 +1,149 @@
+# English translations for DescendantView.
+# This file is distributed under the same license as DescendantView.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: DescendantView 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-29 23:22+0100\n"
+"PO-Revision-Date: 2026-12-29 23:22+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: DescendantView/person_menu.py:66
+msgid "_Edit"
+msgstr "_Edit"
+
+#: DescendantView/person_menu.py:72
+msgid "_Copy"
+msgstr "_Copy"
+
+#: DescendantView/person_menu.py:76
+msgid "Spouses"
+msgstr "Spouses"
+
+#: DescendantView/person_menu.py:77
+msgid "Siblings"
+msgstr "Siblings"
+
+#: DescendantView/person_menu.py:79
+msgid "Children"
+msgstr "Children"
+
+#: DescendantView/person_menu.py:82
+msgid "Parents"
+msgstr "Parents"
+
+#: DescendantView/person_menu.py:85
+msgid "Related"
+msgstr "Related"
+
+#: DescendantView/person_menu.py:159
+msgid "_Previous"
+msgstr "_Previous"
+
+#: DescendantView/person_menu.py:160
+msgid "_Next"
+msgstr "_Next"
+
+#: DescendantView/person_menu.py:162
+msgid "_Home"
+msgstr "_Home"
+
+#: DescendantView/person_menu.py:174
+msgid "Set _Home Person"
+msgstr "Set _Home Person"
+
+#: DescendantView/DescendantView.py:48 DescendantView/DescendantView.gpr.py:14
+msgid "Descendants"
+msgstr "Descendants"
+
+#: DescendantView/DescendantView.py:162
+msgid "Organize Bookmarks"
+msgstr "Organize Bookmarks"
+
+#: DescendantView/DescendantView.py:384
+msgid "Show images"
+msgstr "Show images"
+
+#: DescendantView/DescendantView.py:390
+msgid "Show tags"
+msgstr "Show tags"
+
+#: DescendantView/DescendantView.py:396
+msgid "Show partner"
+msgstr "Show partner"
+
+#: DescendantView/DescendantView.py:411
+msgid "Sort children/partner"
+msgstr "Sort children/partner"
+
+#: DescendantView/DescendantView.py:417
+msgid "Show marriage data"
+msgstr "Show marriage data"
+
+#: DescendantView/DescendantView.py:423
+msgid "Show parents"
+msgstr "Show parents"
+
+#: DescendantView/DescendantView.py:429
+msgid "Tree style"
+msgstr "Tree style"
+
+#: DescendantView/DescendantView.py:432
+msgid "Standard"
+msgstr "Standard"
+
+#: DescendantView/DescendantView.py:432
+msgid "Compact"
+msgstr "Compact"
+
+#: DescendantView/DescendantView.py:432
+msgid "Expanded"
+msgstr "Expanded"
+
+#: DescendantView/DescendantView.py:436
+msgid "Tree direction"
+msgstr "Tree direction"
+
+#: DescendantView/DescendantView.py:440
+msgid "Vertical (↓)"
+msgstr "Vertical (↓)"
+
+#: DescendantView/DescendantView.py:441
+msgid "Vertical (↑)"
+msgstr "Vertical (↑)"
+
+#: DescendantView/DescendantView.py:442
+msgid "Horizontal (→)"
+msgstr "Horizontal (→)"
+
+#: DescendantView/DescendantView.py:443
+msgid "Horizontal (←)"
+msgstr "Horizontal (←)"
+
+#: DescendantView/DescendantView.py:448
+msgid "Tree depth"
+msgstr "Tree depth"
+
+#: DescendantView/DescendantView.py:453
+msgid "Layout"
+msgstr "Layout"
+
+#: DescendantView/DescendantView.gpr.py:15
+msgid "Charts"
+msgstr "Charts"
+
+#: DescendantView/DescendantView.gpr.py:16
+msgid "The view showing descendants of the selected person"
+msgstr "The view showing descendants of the selected person"
+
+#: DescendantView/person_box.py:207
+msgid "Life status unknown"
+msgstr "Life status unknown"

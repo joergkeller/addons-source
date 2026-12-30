@@ -1,0 +1,453 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2026 Jörg Keller
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
+#
+
+from gi.repository import Gtk
+
+from gramps.gen.const import GRAMPS_LOCALE
+from gramps.gen.utils.libformatting import FormattingHelper
+from gramps.gui.views.navigationview import NavigationView
+from gramps.gui.views.bookmarks import PersonBookmarks
+
+try:
+    _trans = GRAMPS_LOCALE.get_addon_translator(__file__)
+except ValueError:
+    _trans = GRAMPS_LOCALE.translation
+_ = _trans.gettext
+
+from descendant_canvas import DescendantCanvas
+from descendant_layout import direction_name
+from descendant_tree import build_descendant_tree, build_parent_families
+from person_box import PersonBoxFactory
+from person_menu import PersonMenu
+
+
+class DescendantView(NavigationView):
+    """View descendants of the active person."""
+
+    CONFIGSETTINGS = (
+        ("interface.descendantview-tree-depth", 3),
+        ("interface.descendantview-tree-style", 0),
+        ("interface.descendantview-tree-direction", 2),
+        ("interface.descendantview-show-images", True),
+        ("interface.descendantview-show-tags", False),
+        ("interface.descendantview-show-spouses", True),
+        ("interface.descendantview-sort-children-partner", False),
+        ("interface.descendantview-show-marriage-data", True),
+        ("interface.descendantview-show-parents", True),
+    )
+
+    def __init__(self, pdata, dbstate, uistate, nav_group=0):
+        super().__init__(
+            _("Descendants"),
+            pdata,
+            dbstate,
+            uistate,
+            PersonBookmarks,
+            nav_group,
+        )
+        self.dirty: bool  # Initialized by Gramps' PageView.
+        self.dbstate = dbstate
+        self.uistate = uistate
+        self.scrolledwindow = None
+        self.canvas = None
+        self.format_helper = FormattingHelper(dbstate, uistate)
+        self.person_menu = PersonMenu(self, self.format_helper)
+        self.box_factory = PersonBoxFactory(
+            dbstate,
+            self.format_helper,
+            show_images=self._config.get(
+                "interface.descendantview-show-images"
+            ),
+            show_tags=self._config.get("interface.descendantview-show-tags"),
+        )
+        self.tree_depth = self._config.get(
+            "interface.descendantview-tree-depth"
+        )
+        self.tree_style = self._config.get(
+            "interface.descendantview-tree-style"
+        )
+        self.tree_direction = self._config.get(
+            "interface.descendantview-tree-direction"
+        )
+        self.show_spouses = self._config.get(
+            "interface.descendantview-show-spouses"
+        )
+        self.sort_children_partner = self._config.get(
+            "interface.descendantview-sort-children-partner"
+        )
+        self.show_marriage_data = self._config.get(
+            "interface.descendantview-show-marriage-data"
+        )
+        self.show_parents = self._config.get(
+            "interface.descendantview-show-parents"
+        )
+        self.additional_uis.append(self.additional_ui)
+        dbstate.connect("database-changed", self.change_db)
+        uistate.connect("nameformat-changed", self.person_rebuild)
+        uistate.connect("placeformat-changed", self.person_rebuild)
+        uistate.connect("font-changed", self.person_rebuild)
+
+    @staticmethod
+    def navigation_type():
+        return "Person"
+
+    @staticmethod
+    def get_stock():
+        return "gramps-pedigree"
+
+    @staticmethod
+    def get_viewtype_stock():
+        return "gramps-descendant-view"
+
+    @staticmethod
+    def can_configure():
+        return True
+
+    def on_delete(self):
+        self._config.save()
+        NavigationView.on_delete(self)
+
+    def build_widget(self):
+        self.scrolledwindow = Gtk.ScrolledWindow()
+        self.scrolledwindow.set_policy(
+            Gtk.PolicyType.AUTOMATIC,
+            Gtk.PolicyType.AUTOMATIC,
+        )
+        self.canvas = DescendantCanvas(
+            self.box_factory, self.change_active, self.person_menu.popup
+        )
+        self.scrolledwindow.add(self.canvas)
+        return self.scrolledwindow
+
+    # Go menu, bookmarks and Back/Forward/Home toolbar, as in PedigreeView.
+    additional_ui = [
+        """
+      <placeholder id="CommonGo">
+      <section>
+        <item>
+          <attribute name="action">win.Back</attribute>
+          <attribute name="label" translatable="yes">_Back</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.Forward</attribute>
+          <attribute name="label" translatable="yes">_Forward</attribute>
+        </item>
+      </section>
+      <section>
+        <item>
+          <attribute name="action">win.HomePerson</attribute>
+          <attribute name="label" translatable="yes">_Home</attribute>
+        </item>
+      </section>
+      </placeholder>
+""",
+        """
+      <section id="AddEditBook">
+        <item>
+          <attribute name="action">win.AddBook</attribute>
+          <attribute name="label" translatable="yes">_Add Bookmark</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.EditBook</attribute>
+          <attribute name="label" translatable="no">%s...</attribute>
+        </item>
+      </section>
+""" % _("Organize Bookmarks"),
+        """
+    <placeholder id='CommonNavigation'>
+    <child groups='RO'>
+      <object class="GtkToolButton">
+        <property name="icon-name">go-previous</property>
+        <property name="action-name">win.Back</property>
+        <property name="tooltip_text" translatable="yes">"""
+        """Go to the previous object in the history</property>
+        <property name="label" translatable="yes">_Back</property>
+        <property name="use-underline">True</property>
+      </object>
+      <packing>
+        <property name="homogeneous">False</property>
+      </packing>
+    </child>
+    <child groups='RO'>
+      <object class="GtkToolButton">
+        <property name="icon-name">go-next</property>
+        <property name="action-name">win.Forward</property>
+        <property name="tooltip_text" translatable="yes">"""
+        """Go to the next object in the history</property>
+        <property name="label" translatable="yes">_Forward</property>
+        <property name="use-underline">True</property>
+      </object>
+      <packing>
+        <property name="homogeneous">False</property>
+      </packing>
+    </child>
+    <child groups='RO'>
+      <object class="GtkToolButton">
+        <property name="icon-name">go-home</property>
+        <property name="action-name">win.HomePerson</property>
+        <property name="tooltip_text" translatable="yes">"""
+        """Go to the home person</property>
+        <property name="label" translatable="yes">_Home</property>
+        <property name="use-underline">True</property>
+      </object>
+      <packing>
+        <property name="homogeneous">False</property>
+      </packing>
+    </child>
+    </placeholder>
+    """,
+    ]
+
+    def build_tree(self):
+        """Show the active person's descendants; called when made visible."""
+        self.goto_handle(self.get_active(), scroll_to_root=False)
+
+    def goto_handle(self, handle=None, scroll_to_root=True):
+        """Show the descendants of the given person as root of the tree."""
+        self.dirty = True
+        if not self.active or self.canvas is None:
+            return
+        self.dirty = False
+        tree = build_descendant_tree(
+            self.dbstate.db,
+            handle,
+            self.tree_depth,
+            self.sort_children_partner,
+        )
+        parent_families = (
+            build_parent_families(self.dbstate.db, tree, self.show_spouses)
+            if self.show_parents
+            else []
+        )
+        self.canvas.set_scene(
+            tree,
+            direction_name(self.tree_direction),
+            self.show_spouses,
+            self.show_marriage_data,
+            scroll_to_root,
+            parent_families,
+            tree_style=self.tree_style,
+        )
+        self.uistate.modify_statusbar(self.dbstate)
+
+    def person_rebuild(self, _dummy=None):
+        self.format_helper.clear_cache()
+        self.format_helper.reload_symbols()
+        self.dirty = True
+        if self.active:
+            self.build_tree()
+
+    def change_db(self, db):
+        self._change_db(db)
+        self.format_helper.clear_cache()
+        self.format_helper.reload_symbols()
+        if self.active:
+            self.build_tree()
+        else:
+            self.dirty = True
+
+    def _connect_db_signals(self):
+        self._add_db_signal("person-add", self.person_rebuild)
+        self._add_db_signal("person-update", self.person_rebuild)
+        self._add_db_signal("person-delete", self.person_rebuild)
+        self._add_db_signal("person-rebuild", self.person_rebuild)
+        self._add_db_signal("family-rebuild", self.person_rebuild)
+        self._add_db_signal("event-rebuild", self.person_rebuild)
+        self._add_db_signal("media-add", self.person_rebuild)
+        self._add_db_signal("media-update", self.person_rebuild)
+        self._add_db_signal("media-delete", self.person_rebuild)
+        self._add_db_signal("media-rebuild", self.person_rebuild)
+        self._add_db_signal("tag-add", self.person_rebuild)
+        self._add_db_signal("tag-update", self.person_rebuild)
+        self._add_db_signal("tag-delete", self.person_rebuild)
+        self._add_db_signal("tag-rebuild", self.person_rebuild)
+        self._add_db_signal("family-update", self.person_rebuild)
+        self._add_db_signal("family-add", self.person_rebuild)
+        self._add_db_signal("family-delete", self.person_rebuild)
+        self._add_db_signal("event-add", self.person_rebuild)
+        self._add_db_signal("event-update", self.person_rebuild)
+        self._add_db_signal("event-delete", self.person_rebuild)
+
+    def cb_update_tree_depth(self, _client, _cnxn_id, entry, _data):
+        self.tree_depth = int(entry)
+        self.goto_handle(self.get_active())
+
+    def cb_update_tree_direction(self, _client, _cnxn_id, entry, _data):
+        self.tree_direction = int(entry)
+        self.goto_handle(self.get_active())
+
+    def cb_update_tree_style(self, _client, _cnxn_id, entry, _data):
+        style = int(entry)
+        entering_compact = style == 1 and self.tree_style != 1
+        self.tree_style = style
+        if entering_compact and self.show_spouses:
+            # The partner-setting notification rebuilds with the new style.
+            self._config.set("interface.descendantview-show-spouses", False)
+        else:
+            self.goto_handle(self.get_active())
+
+    def cb_update_show_images(self, _client, _cnxn_id, _entry, _data):
+        self.box_factory.show_images = self._config.get(
+            "interface.descendantview-show-images"
+        )
+        self.goto_handle(self.get_active())
+
+    def cb_update_show_tags(self, _client, _cnxn_id, _entry, _data):
+        self.box_factory.show_tags = self._config.get(
+            "interface.descendantview-show-tags"
+        )
+        self.goto_handle(self.get_active())
+
+    def cb_update_show_spouses(self, _client, _cnxn_id, _entry, _data):
+        handle = self.get_active()
+        self.show_spouses = self._config.get(
+            "interface.descendantview-show-spouses"
+        )
+        self.goto_handle(handle)
+
+    def cb_update_show_marriage_data(self, _client, _cnxn_id, _entry, _data):
+        self.show_marriage_data = self._config.get(
+            "interface.descendantview-show-marriage-data"
+        )
+        self.goto_handle(self.get_active())
+
+    def cb_update_sort_children_partner(
+        self, _client, _cnxn_id, _entry, _data
+    ):
+        self.sort_children_partner = self._config.get(
+            "interface.descendantview-sort-children-partner"
+        )
+        self.goto_handle(self.get_active())
+
+    def cb_update_show_parents(self, _client, _cnxn_id, _entry, _data):
+        self.show_parents = self._config.get(
+            "interface.descendantview-show-parents"
+        )
+        self.goto_handle(self.get_active())
+
+    def config_connect(self):
+        self._config.connect(
+            "interface.descendantview-tree-depth",
+            self.cb_update_tree_depth,
+        )
+        self._config.connect(
+            "interface.descendantview-tree-style",
+            self.cb_update_tree_style,
+        )
+        self._config.connect(
+            "interface.descendantview-tree-direction",
+            self.cb_update_tree_direction,
+        )
+        self._config.connect(
+            "interface.descendantview-show-images",
+            self.cb_update_show_images,
+        )
+        self._config.connect(
+            "interface.descendantview-show-tags",
+            self.cb_update_show_tags,
+        )
+        self._config.connect(
+            "interface.descendantview-show-spouses",
+            self.cb_update_show_spouses,
+        )
+        self._config.connect(
+            "interface.descendantview-sort-children-partner",
+            self.cb_update_sort_children_partner,
+        )
+        self._config.connect(
+            "interface.descendantview-show-marriage-data",
+            self.cb_update_show_marriage_data,
+        )
+        self._config.connect(
+            "interface.descendantview-show-parents",
+            self.cb_update_show_parents,
+        )
+
+    def _get_configure_page_funcs(self):
+        return [self.config_panel]
+
+    def config_panel(self, configdialog):
+        grid = Gtk.Grid()
+        grid.set_border_width(12)
+        grid.set_column_spacing(6)
+        grid.set_row_spacing(6)
+
+        configdialog.add_checkbox(
+            grid,
+            _("Show images"),
+            0,
+            "interface.descendantview-show-images",
+        )
+        configdialog.add_checkbox(
+            grid,
+            _("Show tags"),
+            1,
+            "interface.descendantview-show-tags",
+        )
+        partner_checkbox = configdialog.add_checkbox(
+            grid,
+            _("Show partner"),
+            2,
+            "interface.descendantview-show-spouses",
+        )
+        connection = self._config.connect(
+            "interface.descendantview-show-spouses",
+            lambda _client, _id, _entry, _data: partner_checkbox.set_active(
+                self._config.get("interface.descendantview-show-spouses")
+            ),
+        )
+        partner_checkbox.connect(
+            "destroy", lambda _widget: self._config.disconnect(connection)
+        )
+        configdialog.add_checkbox(
+            grid,
+            _("Sort children/partner"),
+            3,
+            "interface.descendantview-sort-children-partner",
+        )
+        configdialog.add_checkbox(
+            grid,
+            _("Show marriage data"),
+            4,
+            "interface.descendantview-show-marriage-data",
+        )
+        configdialog.add_checkbox(
+            grid,
+            _("Show parents"),
+            5,
+            "interface.descendantview-show-parents",
+        )
+        configdialog.add_combo(
+            grid,
+            _("Tree style"),
+            6,
+            "interface.descendantview-tree-style",
+            ((0, _("Standard")), (1, _("Compact")), (2, _("Expanded"))),
+        )
+        configdialog.add_combo(
+            grid,
+            _("Tree direction"),
+            7,
+            "interface.descendantview-tree-direction",
+            (
+                (0, _("Vertical (↓)")),
+                (1, _("Vertical (↑)")),
+                (2, _("Horizontal (→)")),
+                (3, _("Horizontal (←)")),
+            ),
+        )
+        configdialog.add_slider(
+            grid,
+            _("Tree depth"),
+            8,
+            "interface.descendantview-tree-depth",
+            (2, 8),
+        )
+        return _("Layout"), grid
