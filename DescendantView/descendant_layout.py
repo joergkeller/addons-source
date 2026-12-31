@@ -142,9 +142,9 @@ def layout_descendant_tree(
     collect(tree, 0)
     generation_pos = {}
     pos = MARGIN
-    for level in range(len(generation_extent)):
+    for level, level_extent in sorted(generation_extent.items()):
         generation_pos[level] = pos
-        pos += generation_extent[level] + LEVEL_GAP
+        pos += level_extent + LEVEL_GAP
 
     depth_of: dict[str, int] = {}
     along: dict[str, int] = {}
@@ -310,9 +310,9 @@ def _layout_with_spouses(
     collect(tree, 0)
     generation_pos = {}
     generation_cursor = MARGIN
-    for level in range(len(generation_extent)):
+    for level, level_extent in sorted(generation_extent.items()):
         generation_pos[level] = generation_cursor
-        generation_cursor += generation_extent[level] + LEVEL_GAP
+        generation_cursor += level_extent + LEVEL_GAP
 
     depth_of = {}
     along = {}
@@ -492,7 +492,7 @@ def _layout_with_spouses(
             for placement, handle in placements
         )
         for (placement, handle), member_offset in zip(
-            placements, member_offsets[display_node.handle]
+            placements, member_offsets[display_node.handle], strict=False
         ):
             sibling_pos = group_start + member_offset
             box_width, box_height = _box_size(sizes, handle, placement)
@@ -589,12 +589,15 @@ def orthogonal_routes(
                 (parent_x, parent_y, bus_x, parent_y),
                 (
                     bus_x,
-                    min(centers + [parent_y]),
+                    min([*centers, parent_y]),
                     bus_x,
-                    max(centers + [parent_y]),
+                    max([*centers, parent_y]),
                 ),
             ]
-            route += [(bus_x, cy, end, cy) for cy, end in zip(centers, ends)]
+            route += [
+                (bus_x, cy, end, cy)
+                for cy, end in zip(centers, ends, strict=False)
+            ]
         else:
             parent_x = px + pw // 2
             centers = [x + w // 2 for x, _y, w, _h in child_rects]
@@ -613,13 +616,16 @@ def orthogonal_routes(
             route = [
                 (parent_x, parent_y, parent_x, bus_y),
                 (
-                    min(centers + [parent_x]),
+                    min([*centers, parent_x]),
                     bus_y,
-                    max(centers + [parent_x]),
+                    max([*centers, parent_x]),
                     bus_y,
                 ),
             ]
-            route += [(cx, bus_y, cx, end) for cx, end in zip(centers, ends)]
+            route += [
+                (cx, bus_y, cx, end)
+                for cx, end in zip(centers, ends, strict=False)
+            ]
 
         routes.append(route)
         for child in node.children:
@@ -738,7 +744,7 @@ def marriage_label_rects(
                         + person[axis + 2] // 2
                         + PARTNER_LINE_OFFSET * (partner_index + 1)
                     )
-                    px, py, pw, ph = partner
+                    px, py, _pw, _ph = partner
                     if horizontal:
                         x = (
                             line - MARRIAGE_PADDING - width
@@ -908,14 +914,14 @@ def _family_routes(
                     (parent_x, start_y, bus_x, start_y),
                     (
                         bus_x,
-                        min(centers + [start_y]),
+                        min([*centers, start_y]),
                         bus_x,
-                        max(centers + [start_y]),
+                        max([*centers, start_y]),
                     ),
                 ]
                 route += [
                     (bus_x, center, end, center)
-                    for center, end in zip(centers, ends)
+                    for center, end in zip(centers, ends, strict=False)
                 ]
             else:
                 if direction == "vertical-down":
@@ -947,15 +953,15 @@ def _family_routes(
                 route = [
                     (center_x, parent_y, center_x, bus_y),
                     (
-                        min(centers + [center_x]),
+                        min([*centers, center_x]),
                         bus_y,
-                        max(centers + [center_x]),
+                        max([*centers, center_x]),
                         bus_y,
                     ),
                 ]
                 route += [
                     (center, bus_y, center, end)
-                    for center, end in zip(centers, ends)
+                    for center, end in zip(centers, ends, strict=False)
                 ]
             routes.append(route)
     return routes
@@ -1067,7 +1073,7 @@ def add_parent_generation(
                 offset += item["extent"] + partner_gap
             start = sum(
                 item["target"] - item_offset
-                for item, item_offset in zip(items, offsets)
+                for item, item_offset in zip(items, offsets, strict=False)
             ) / len(items)
             clusters[-2:] = [(items, start)]
     for items, start in clusters:
@@ -1104,7 +1110,9 @@ def add_parent_generation(
     for group in groups:
         position = group["start"]
         group["keys"] = []
-        for handle, box in zip(group["family"].parent_handles, group["boxes"]):
+        for handle, box in zip(
+            group["family"].parent_handles, group["boxes"], strict=False
+        ):
             key = parent_placement_key(group["family"].handle, handle)
             placed[key] = (
                 column + (generation_extent - box[1]) // 2,
@@ -1147,8 +1155,8 @@ def add_parent_generation(
         for key in group["children"]:
             g, gw, s, sw = placed[key]
             ends.append((g if forward else g + gw, s + sw // 2))
-        span = max(end[1] for end in ends + [origin]) - min(
-            end[1] for end in ends + [origin]
+        span = max(end[1] for end in [*ends, origin]) - min(
+            end[1] for end in [*ends, origin]
         )
         branches.append((span, origin, ends))
 
@@ -1158,7 +1166,7 @@ def add_parent_generation(
         key=lambda branch: branch[0],
     )
     child_routes = []
-    for index, (span, origin, ends) in enumerate(bent):
+    for index, (_span, origin, ends) in enumerate(bent):
         step = (gap[1] - gap[0]) * (index + 1) // (len(bent) + 1)
         bus = gap[0] + step if forward else gap[1] - step
         siblings = [end[1] for end in ends] + [origin[1]]

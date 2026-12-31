@@ -9,6 +9,7 @@
 import unittest
 import sys
 import ast
+import math
 from html import escape
 from pathlib import Path
 from types import SimpleNamespace
@@ -43,6 +44,7 @@ def load_method(filename, class_name, method_name, namespace=None):
         if isinstance(node, ast.FunctionDef) and node.name == method_name
     )
     namespace = {} if namespace is None else namespace
+    namespace.setdefault("math", math)
     exec(
         compile(
             ast.Module(body=[method], type_ignores=[]), str(source), "exec"
@@ -120,13 +122,15 @@ class TestGrampsCompatibility(unittest.TestCase):
         cls.body = [
             node
             for node in cls.body
-            if isinstance(node, ast.Assign)
-            and any(
-                isinstance(target, ast.Name) and target.id == "CONFIGSETTINGS"
-                for target in node.targets
+            if (
+                isinstance(node, ast.Assign)
+                and any(
+                    isinstance(target, ast.Name)
+                    and target.id == "CONFIGSETTINGS"
+                    for target in node.targets
+                )
             )
-            or isinstance(node, ast.FunctionDef)
-            and node.name == "__init__"
+            or (isinstance(node, ast.FunctionDef) and node.name == "__init__")
         ]
         config = Mock()
 
@@ -387,7 +391,7 @@ class TestGrampsCompatibility(unittest.TestCase):
             {
                 "build_descendant_tree": Mock(return_value="tree"),
                 "build_parent_families": Mock(return_value=["parents"]),
-                "direction_name": lambda value: "horizontal-right",
+                "direction_name": lambda _value: "horizontal-right",
             },
         )
         canvas = SimpleNamespace(set_scene=Mock())
@@ -403,6 +407,7 @@ class TestGrampsCompatibility(unittest.TestCase):
             sort_children_partner=True,
             show_marriage_data=True,
             show_parents=True,
+            _update_output_actions=Mock(),
             uistate=SimpleNamespace(modify_statusbar=Mock()),
         )
 
@@ -771,7 +776,7 @@ class TestMarriageDisplay(unittest.TestCase):
             "descendant_canvas.py", "DescendantCanvas", "set_scene"
         )
         factory = Mock()
-        factory.create.side_effect = lambda _context, _font, _handle, maxlines, allow_images: SimpleNamespace(
+        factory.create.side_effect = lambda _context, _font, _handle, maxlines, **_options: SimpleNamespace(
             size=(140, 15 * maxlines + 11)
         )
         factory.create_marriage_date.return_value = SimpleNamespace(
@@ -854,7 +859,7 @@ class TestMarriageDisplay(unittest.TestCase):
             _handle,
             simplified=False,
             maxlines=3,
-            allow_images=True,
+            **_options,
         ):
             size = (
                 (140, 35)
@@ -992,7 +997,8 @@ class TestMarriageDisplay(unittest.TestCase):
         self.assertEqual(canvas.placement_handles[second], "cousin1")
         self.assertEqual(canvas.boxes[first].handle, "cousin2")
         self.assertEqual(canvas.boxes[second].handle, "cousin1")
-        self.assertEqual(scheduled_scrolls, [canvas._scroll_root_into_view])
+        self.assertEqual(scheduled_scrolls, [])
+        self.assertTrue(canvas._scroll_to_root)
 
     def test_scroll_callback_uses_root_rectangle_and_scrolled_window(self):
         scroll_to_rect_mock = Mock()
@@ -1218,8 +1224,10 @@ class TestPersonBoxDisplay(unittest.TestCase):
         try:
             try:
                 raise RecursionError("recursion limit")
-            except RecursionError:
-                raise DatabaseError("Loop in descendants of <person>")
+            except RecursionError as error:
+                raise DatabaseError(
+                    "Loop in descendants of <person>"
+                ) from error
         except DatabaseError as error:
             loop_error = error
 
@@ -1423,7 +1431,7 @@ class TestPersonBoxDisplay(unittest.TestCase):
                 "PersonBox": person_box,
                 "PERSON_LINES": 3,
                 "escape": lambda text: text,
-                "color_graph_box": lambda alive, gender: ("bg", "border"),
+                "color_graph_box": lambda _alive, _gender: ("bg", "border"),
                 "hex_to_rgb_float": lambda color: color,
             },
         )

@@ -90,7 +90,7 @@ class PersonBox:
         context.save()
         context.translate(3, 3)
         self._path(context, width, height)
-        context.set_source_rgba(*(self.bordercolor[:3] + (0.4,)))
+        context.set_source_rgba(*self.bordercolor[:3], 0.4)
         context.fill()
         context.restore()
 
@@ -170,7 +170,7 @@ class PersonBoxFactory:
         Return a PersonBox for the person handle, or None if missing.
 
         A simplified box shows only the name and life years, without image.
-        Otherwise maxlines selects name, life years, dates, or dates and places.
+        Otherwise, maxlines selects name, life years, dates, or dates and places.
         """
         db = self.dbstate.db
         person = db.get_person_from_handle(handle)

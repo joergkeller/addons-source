@@ -8,6 +8,9 @@
 
 """Drawing area showing a descendant tree of person boxes."""
 
+import math
+
+import cairo
 from gi.repository import Gdk
 from gi.repository import GLib
 from gi.repository import Gtk
@@ -29,6 +32,7 @@ from descendant_layout import (
     partnership_routes,
 )
 from hit_testing import PersonClickTracker, person_at, scroll_to_rect
+from descendant_output import SceneSnapshot
 
 
 class DescendantCanvas(Gtk.DrawingArea):
@@ -59,6 +63,8 @@ class DescendantCanvas(Gtk.DrawingArea):
         self.marriage_labels: dict[tuple[str, str], Rect] = {}
         self._scroll_to_root = False
         self._layout_pending = False
+        self._view_layout_pending = False
+        self.scene_size = (0, 0)
         self._clicks = PersonClickTracker()
         self.add_events(
             Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK
@@ -94,6 +100,8 @@ class DescendantCanvas(Gtk.DrawingArea):
         self._scroll_to_root = scroll_to_root and tree is not None
         self._clicks.reset()
         self._layout_pending = tree is not None
+        self._view_layout_pending = tree is not None
+        self.scene_size = (0, 0)
         if tree is None:
             self.set_size_request(-1, -1)
         self.queue_draw()
@@ -190,13 +198,48 @@ class DescendantCanvas(Gtk.DrawingArea):
         self.partner_routes += parent_partner_routes
         self.routes += parent_routes
         rects = list(self.nodes.values()) + list(self.marriage_labels.values())
-        self.set_size_request(
-            max(x + w for x, _y, w, _h in rects) + MARGIN,
-            max(y + h for _x, y, _w, h in rects) + MARGIN,
+        right = max(x + w for x, _y, w, _h in rects)
+        bottom = max(y + h for _x, y, _w, h in rects)
+        for route in self.routes + self.partner_routes:
+            for x1, y1, x2, y2 in route:
+                right = max(right, x1 + 1, x2 + 1)
+                bottom = max(bottom, y1 + 1, y2 + 1)
+        self.scene_size = (
+            math.ceil(right + MARGIN),
+            math.ceil(bottom + MARGIN),
         )
-        if self._scroll_to_root:
-            self._scroll_to_root = False
-            GLib.idle_add(self._scroll_root_into_view)
+
+    def _ensure_scene(self, context):
+        if self._layout_pending:
+            self._prepare(context)
+            self._layout_pending = False
+
+    def snapshot(self):
+        """Record the entire scene without scrolling or resizing the widget."""
+        if self.tree is None:
+            raise ValueError("No descendant tree to render")
+        surface = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None)
+        context = cairo.Context(surface)
+        self._ensure_scene(context)
+        self._draw_scene(context)
+        x, y, width, height = surface.ink_extents()
+        left, top = min(0, math.floor(x)), min(0, math.floor(y))
+        scene_width = max(self.scene_size[0], math.ceil(x + width + MARGIN))
+        scene_height = max(self.scene_size[1], math.ceil(y + height + MARGIN))
+        if left or top:
+            normalized = cairo.RecordingSurface(
+                cairo.CONTENT_COLOR_ALPHA, None
+            )
+            context = cairo.Context(normalized)
+            context.set_source_surface(surface, -left, -top)
+            context.paint()
+            surface = normalized
+        return SceneSnapshot(
+            surface,
+            scene_width - left,
+            scene_height - top,
+            PangoCairo.font_map_get_default().get_resolution(),
+        )
 
     def _scroll_root_into_view(self):
         if self.tree is None:
@@ -244,10 +287,18 @@ class DescendantCanvas(Gtk.DrawingArea):
 
     def draw(self, _widget, context):
         """Draw lines and person boxes in the PedigreeView box style."""
-        if self._layout_pending:
-            self._layout_pending = False
-            self._prepare(context)
+        self._ensure_scene(context)
+        if self._view_layout_pending:
+            self._view_layout_pending = False
+            self.set_size_request(*self.scene_size)
+            if self._scroll_to_root:
+                self._scroll_to_root = False
+                GLib.idle_add(self._scroll_root_into_view)
+        self._draw_scene(context)
+        return False
 
+    def _draw_scene(self, context):
+        """Draw prepared geometry, shared by screen and recorded output."""
         context.set_source_rgb(0, 0, 0)
         context.set_line_width(2)
         context.set_dash([2, 3])
@@ -272,4 +323,3 @@ class DescendantCanvas(Gtk.DrawingArea):
         for handle, (x, y, _width, _height) in self.marriage_labels.items():
             context.move_to(x, y)
             PangoCairo.show_layout(context, self.marriage_layouts[handle])
-        return False

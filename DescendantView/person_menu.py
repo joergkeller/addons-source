@@ -10,6 +10,7 @@
 
 from html import escape
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 
 from gi.repository import Gdk
 from gi.repository import Gtk
@@ -202,10 +203,8 @@ class PersonMenu:
         person = self.db.get_person_from_handle(person_handle)
         if person is None:
             return
-        try:
+        with suppress(WindowActiveError):
             EditPerson(self.view.dbstate, self.view.uistate, [], person)
-        except WindowActiveError:
-            pass
 
     def _copy_person(self, _item: Gtk.MenuItem, person_handle: str) -> None:
         person = self.db.get_person_from_handle(person_handle)

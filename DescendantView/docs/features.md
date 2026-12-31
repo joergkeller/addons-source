@@ -122,6 +122,40 @@ Expanded tree styles, configured independently of the Pedigree view.
 - Rebuild the displayed tree after relevant database and UI changes.
 - Preserve Back, Forward, and Home navigation through `NavigationView`.
 
+### Export and Printing
+
+- **Export Descendant View...** and **Print Descendant View...** are available
+  in the **Family Trees** menu and as toolbar buttons, including with a
+  read-only database. Printing also uses the standard view-printing shortcut
+  Ctrl+Shift+P (Command+Shift+P on macOS).
+- Export and print the entire currently configured tree, not just the visible
+  area. Keep its root, depth, direction, tree style, partners, parents,
+  marriage labels, photos, and tag colors.
+- Export as **PDF**, **PNG**, or **SVG** using the save dialog's format filter.
+  The selected format determines the filename extension. Confirm replacement
+  of an existing destination before writing.
+- PDF contains one custom-sized page matching the full tree, keeping the
+  nominal text size rather than fitting the tree to ordinary paper. SVG also
+  contains the full tree. Both preserve vector boxes, lines, and text, with
+  the view's existing thumbnails embedded as raster photographs.
+- PNG uses the full scene's existing pixel dimensions, without a resolution
+  selector. Exported files use a white background.
+- PNG output is limited to 32767 pixels per side and 256 MiB of uncompressed
+  image data. Larger trees show an error suggesting PDF/SVG or a reduced
+  depth; they are never silently resized.
+- Printing uses the native Gramps/GTK print dialog and page setup. Fit the
+  whole tree, preserving its aspect ratio, onto one printable page with the
+  chosen paper size, orientation, margins, and native printer settings.
+  Large trees may consequently print with small text.
+- Do not add custom tiled-printing or DPI controls: there are no directly
+  reusable controls for these in Gramps' Cairo view-printing helpers.
+  Backend-specific printer options remain available in the native dialog.
+- Output actions are disabled when there is no tree. Cancellation and output
+  do not change navigation, layout settings, or scroll position. Each job
+  uses a stable snapshot, even if the scene changes while a dialog is open.
+- Failed exports report an error and do not replace an existing file with
+  incomplete output.
+
 ### Click and Navigation Behavior
 
 Behaves like the standard Pedigree view:
@@ -158,6 +192,7 @@ Each module has a single responsibility; GTK-free modules are unit tested.
 | `hit_testing.py` | Map pointer positions to persons; press/release click detection | no |
 | `person_box.py` | Style, measure and draw one Pedigree-style person box | yes |
 | `descendant_canvas.py` | Lay out and draw a tree; report person clicks and right-clicks via callbacks | yes |
+| `descendant_output.py` | Recorded full-tree output, Cairo PDF/PNG/SVG writing, single-page print fitting | no |
 | `person_menu.py` | Pedigree-style person context menu: edit, copy, relative and history navigation, home person | yes |
 | `DescendantView.py` | Gramps view: configuration, database signals, navigation | yes |
 - Do not display unknown/empty descendants unless required by the selected
@@ -174,8 +209,11 @@ Each module has a single responsibility; GTK-free modules are unit tested.
 - `DescendantView/person_box.py`
 - `DescendantView/person_menu.py`
 - `DescendantView/descendant_canvas.py`
+- `DescendantView/descendant_output.py`
 - `DescendantView/tests/test_descendant_tree.py`
 - `DescendantView/tests/test_hit_testing.py`
+- `DescendantView/tests/test_descendant_output.py`
+- `DescendantView/tests/test_descendant_canvas.py`
 - `DescendantView/po/template.pot`, once translatable strings are added
 - `DescendantView/docs/features.md`
 
@@ -200,9 +238,14 @@ Each module has a single responsibility; GTK-free modules are unit tested.
 - The canvas measures each displayed occurrence separately so a person shown
   both as a descendant and as a partner can have different Compact detail
   levels without one box's measurements overwriting the other's.
+- Screen rendering and output share the prepared scene renderer. Cairo
+  recordings capture the complete tree independently of viewport clipping.
+  The output helper writes finalized files and fits recorded scenes to a
+  native print page; only screen drawing resizes or scrolls the widget.
 - `tests/` contains GTK-free traversal, layout, hit-testing, formatting and
-  configuration regression tests. Small runtime checks can exercise actual
-  Gramps/GTK integration when a compatible Gramps installation is available.
+  configuration regression tests, plus output-geometry tests. Cairo export
+  and GTK scene/output tests run when those dependencies and a display are
+  available, otherwise they skip cleanly.
 
 ### Change, test and sync process
 
@@ -223,7 +266,7 @@ Each module has a single responsibility; GTK-free modules are unit tested.
 ## Explicitly Excluded from the Initial Plugin
 
 - Custom box shapes or a new visual theme
-- PDF/image export
+- Tiled printing, custom print preview, and export resolution controls
 - Marriage place display and marriage editing
 - Missing-person creation
 - Timeline features

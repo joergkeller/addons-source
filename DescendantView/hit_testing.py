@@ -34,7 +34,7 @@ def scroll_to_rect(
 ):
     """Scroll to place a rectangle's upper-left corner near the viewport edge."""
     for start, adjustment in zip(
-        rect[:2], (horizontal_adjustment, vertical_adjustment)
+        rect[:2], (horizontal_adjustment, vertical_adjustment), strict=False
     ):
         lower = adjustment.get_lower()
         maximum = max(

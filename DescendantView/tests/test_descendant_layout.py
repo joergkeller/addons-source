@@ -8,7 +8,8 @@
 
 import unittest
 import sys
-from itertools import product
+from functools import partial
+from itertools import product, pairwise
 from pathlib import Path
 
 ADDON_DIR = str(Path(__file__).resolve().parent.parent)
@@ -38,6 +39,11 @@ from descendant_layout import (
 )
 from descendant_tree import build_descendant_tree, build_parent_families
 from tests.fakes import FakeDb, FakeFamily, FakePerson
+
+
+def box_gap(nodes, axis, first, second):
+    """Return the free space between two boxes along ``axis``."""
+    return nodes[second][axis] - nodes[first][axis] - nodes[first][axis + 2]
 
 
 class TestDirectionName(unittest.TestCase):
@@ -166,7 +172,7 @@ class TestMeasuredLayout(unittest.TestCase):
         tree = build_descendant_tree(FakeDb(people, families), "root", 3)
         assert tree is not None
         self.tree = tree
-        self.sizes = {handle: (220, 70) for handle in people}
+        self.sizes = dict.fromkeys(people, (220, 70))
         self.sizes["root"] = (160, 140)
 
     @staticmethod
@@ -261,12 +267,7 @@ class TestMeasuredLayout(unittest.TestCase):
                     tree, direction, show_spouses=True
                 )
                 index = 1 if direction.startswith("horizontal") else 0
-                size_index = 3 if index == 1 else 2
-
-                def gap(first, second):
-                    return nodes[second][index] - (
-                        nodes[first][index] + nodes[first][size_index]
-                    )
+                gap = partial(box_gap, nodes, index)
 
                 partner_key = partner_placement_key("b", "childless")
                 self.assertEqual(gap("a", "b"), PARTNER_GAP)
@@ -280,11 +281,7 @@ class TestMeasuredLayout(unittest.TestCase):
                     tree, direction, show_spouses=False
                 )
                 self.assertNotIn(partner_key, hidden)
-                self.assertEqual(
-                    hidden["c"][index]
-                    - (hidden["b"][index] + hidden["b"][size_index]),
-                    SIBLING_GAP,
-                )
+                self.assertEqual(box_gap(hidden, index, "b", "c"), SIBLING_GAP)
 
     def test_hidden_spouses_route_children_from_parent_box(self):
         people = {
@@ -355,7 +352,9 @@ class TestMeasuredLayout(unittest.TestCase):
                     routes = orthogonal_routes(tree, nodes, direction, True)
                     axis = 1 if direction.startswith("horizontal") else 0
                     spans = []
-                    for family, route in zip(tree.families, routes):
+                    for family, route in zip(
+                        tree.families, routes, strict=False
+                    ):
                         partner = nodes[
                             partner_placement_key("root", family.handle)
                         ]
@@ -377,7 +376,7 @@ class TestMeasuredLayout(unittest.TestCase):
                                 high,
                             )
                         )
-                    for first, second in zip(spans, spans[1:]):
+                    for first, second in pairwise(spans):
                         self.assertLess(first[1], second[0])
                         self.assertEqual(second[2] - first[3], FAMILY_GAP)
 
@@ -423,7 +422,7 @@ class TestMeasuredLayout(unittest.TestCase):
 
                 x, y, width, height = nodes["root"]
                 for index, (solid, connector) in enumerate(
-                    zip(routes, dotted), 1
+                    zip(routes, dotted, strict=False), 1
                 ):
                     sx, sy, sw, sh = nodes[
                         partner_placement_key("root", f"f{index}")
@@ -464,6 +463,7 @@ class TestMeasuredLayout(unittest.TestCase):
                     for child, segment in zip(
                         (["child1", "child2"] if index == 1 else ["child3"]),
                         solid[2:],
+                        strict=False,
                     ):
                         cx, cy, cw, ch = nodes[child]
                         expected = {
@@ -521,7 +521,7 @@ class TestMeasuredLayout(unittest.TestCase):
             partner_placement_key("cousin1", "shared-family"),
             partner_placement_key("cousin2", "shared-family"),
         }
-        marriage_sizes = {key: (100, 20) for key in keys}
+        marriage_sizes = dict.fromkeys(keys, (100, 20))
 
         for direction in (
             "horizontal-right",
@@ -1168,12 +1168,7 @@ class TestStyledLayout(unittest.TestCase):
                 )
                 axis = 1 if direction.startswith("horizontal") else 0
 
-                def distance(first, second):
-                    return (
-                        nodes[second][axis]
-                        - nodes[first][axis]
-                        - nodes[first][axis + 2]
-                    )
+                distance = partial(box_gap, nodes, axis)
 
                 self.assertEqual(distance("c", "d"), gap)
                 if spouses:

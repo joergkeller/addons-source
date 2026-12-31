@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # Copyright (C) 2026 Jörg Keller
 #
@@ -14,7 +13,7 @@ register(
     name=_("Descendants"),
     category=("Ancestry", _("Charts")),
     description=_("The view showing descendants of the selected person"),
-    version="1.0.0",
+    version = '1.0.1',
     gramps_target_version="6.0",
     status=STABLE,
     fname="DescendantView.py",

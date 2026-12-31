@@ -123,7 +123,9 @@ def _sort_by_dated_slots(items, date_value):
 
     result = list(items)
     for index, (_value, item) in zip(
-        dated_slots, sorted(dated_items, key=lambda entry: entry[0])
+        dated_slots,
+        sorted(dated_items, key=lambda entry: entry[0]),
+        strict=False,
     ):
         result[index] = item
     return result

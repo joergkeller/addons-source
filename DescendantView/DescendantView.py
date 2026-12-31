@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # Copyright (C) 2026 Jörg Keller
 #
@@ -8,12 +7,37 @@
 # (at your option) any later version.
 #
 
-from gi.repository import Gtk
+# ------------------------------------------------------------------------
+# Standard Python modules
+# ------------------------------------------------------------------------
+import logging
+import os
+from html import escape
+from typing import ClassVar
 
+# ------------------------------------------------------------------------
+# GTK/Gnome modules
+# ------------------------------------------------------------------------
+import cairo
+from gi.repository import GLib, Gtk
+
+# ------------------------------------------------------------------------
+# Gramps modules
+# ------------------------------------------------------------------------
+from gramps.gen.config import config
 from gramps.gen.const import GRAMPS_LOCALE
 from gramps.gen.utils.libformatting import FormattingHelper
+from gramps.gui.dialog import ErrorDialog, QuestionDialog2
+from gramps.gui.uimanager import ActionGroup
 from gramps.gui.views.navigationview import NavigationView
 from gramps.gui.views.bookmarks import PersonBookmarks
+
+from descendant_canvas import DescendantCanvas
+from descendant_layout import direction_name
+from descendant_output import draw_print_page, export_scene, output_filename
+from descendant_tree import build_descendant_tree, build_parent_families
+from person_box import PersonBoxFactory
+from person_menu import PersonMenu
 
 try:
     _trans = GRAMPS_LOCALE.get_addon_translator(__file__)
@@ -21,11 +45,7 @@ except ValueError:
     _trans = GRAMPS_LOCALE.translation
 _ = _trans.gettext
 
-from descendant_canvas import DescendantCanvas
-from descendant_layout import direction_name
-from descendant_tree import build_descendant_tree, build_parent_families
-from person_box import PersonBoxFactory
-from person_menu import PersonMenu
+LOG = logging.getLogger(__name__)
 
 
 class DescendantView(NavigationView):
@@ -57,6 +77,9 @@ class DescendantView(NavigationView):
         self.uistate = uistate
         self.scrolledwindow = None
         self.canvas = None
+        self.output_actions = None
+        self.print_settings = None
+        self.print_page_setup = None
         self.format_helper = FormattingHelper(dbstate, uistate)
         self.person_menu = PersonMenu(self, self.format_helper)
         self.box_factory = PersonBoxFactory(
@@ -114,6 +137,40 @@ class DescendantView(NavigationView):
         self._config.save()
         NavigationView.on_delete(self)
 
+    def define_actions(self):
+        NavigationView.define_actions(self)
+        self.output_actions = ActionGroup(
+            "DescendantOutput",
+            [
+                ("ExportDescendantView", self.exportview, None),
+                (
+                    "PrintDescendantView",
+                    self.printview,
+                    "<PRIMARY><SHIFT>P",
+                ),
+            ],
+        )
+        self.output_actions.sensitive = False
+        self._add_action_group(self.output_actions)
+
+    def _update_output_actions(self):
+        if self.output_actions is not None:
+            self.uimanager.set_actions_sensitive(
+                self.output_actions,
+                self.dbstate.is_open()
+                and self.canvas is not None
+                and self.canvas.tree is not None,
+            )
+
+    def disable_action_group(self):
+        NavigationView.disable_action_group(self)
+        if self.output_actions is not None:
+            self.uimanager.set_actions_sensitive(self.output_actions, False)
+
+    def enable_action_group(self, db):
+        NavigationView.enable_action_group(self, db)
+        self._update_output_actions()
+
     def build_widget(self):
         self.scrolledwindow = Gtk.ScrolledWindow()
         self.scrolledwindow.set_policy(
@@ -127,7 +184,55 @@ class DescendantView(NavigationView):
         return self.scrolledwindow
 
     # Go menu, bookmarks and Back/Forward/Home toolbar, as in PedigreeView.
-    additional_ui = [
+    additional_ui: ClassVar[list[str]] = [
+        """
+      <placeholder id="LocalExport">
+        <item groups="RO">
+          <attribute name="action">win.ExportDescendantView</attribute>
+          <attribute name="label" translatable="no">%s</attribute>
+        </item>
+        <item groups="RO">
+          <attribute name="action">win.PrintDescendantView</attribute>
+          <attribute name="label" translatable="no">%s</attribute>
+        </item>
+      </placeholder>
+"""
+        % (
+            escape(_("Export Descendant View...")),
+            escape(_("Print Descendant View...")),
+        ),
+        """
+    <placeholder id="BarCommonEdit">
+      <child groups="RO">
+        <object class="GtkToolButton">
+          <property name="icon-name">document-save-as</property>
+          <property name="action-name">win.ExportDescendantView</property>
+          <property name="tooltip_text">%s</property>
+          <property name="label">%s</property>
+        </object>
+        <packing>
+          <property name="homogeneous">False</property>
+        </packing>
+      </child>
+      <child groups="RO">
+        <object class="GtkToolButton">
+          <property name="icon-name">document-print</property>
+          <property name="action-name">win.PrintDescendantView</property>
+          <property name="tooltip_text">%s</property>
+          <property name="label">%s</property>
+        </object>
+        <packing>
+          <property name="homogeneous">False</property>
+        </packing>
+      </child>
+    </placeholder>
+"""
+        % (
+            escape(_("Export the entire descendant tree")),
+            escape(_("Export...")),
+            escape(_("Print the entire descendant tree")),
+            escape(_("Print...")),
+        ),
         """
       <placeholder id="CommonGo">
       <section>
@@ -235,7 +340,180 @@ class DescendantView(NavigationView):
             parent_families,
             tree_style=self.tree_style,
         )
+        self._update_output_actions()
         self.uistate.modify_statusbar(self.dbstate)
+
+    def _output_snapshot(self):
+        if (
+            not self.dbstate.is_open()
+            or self.canvas is None
+            or self.canvas.tree is None
+        ):
+            ErrorDialog(
+                _("No descendant tree to export or print"),
+                _("Select a person to display a descendant tree first."),
+                parent=self.uistate.window,
+            )
+            return None
+        try:
+            return self.canvas.snapshot()
+        except ValueError:
+            LOG.exception("Invalid descendant scene geometry")
+            ErrorDialog(
+                _("Could not render the descendant tree"),
+                _("The tree has no drawable content or invalid dimensions."),
+                parent=self.uistate.window,
+            )
+            return None
+        except (cairo.Error, GLib.Error, MemoryError) as error:
+            LOG.exception("Could not record the descendant tree")
+            ErrorDialog(
+                _("Could not render the descendant tree"),
+                str(error),
+                parent=self.uistate.window,
+            )
+            return None
+
+    def exportview(self, *_args):
+        """Save a snapshot of the configured tree, not the visible viewport."""
+        snapshot = self._output_snapshot()
+        if snapshot is None:
+            return
+        chooser = Gtk.FileChooserDialog(
+            title=_("Export Descendant View"),
+            transient_for=self.uistate.window,
+            action=Gtk.FileChooserAction.SAVE,
+        )
+        chooser.add_buttons(
+            _("_Cancel"),
+            Gtk.ResponseType.CANCEL,
+            _("_Export"),
+            Gtk.ResponseType.ACCEPT,
+        )
+        chooser.set_current_folder(config.get("paths.report-directory"))
+        chooser.set_current_name(_("Descendants") + ".pdf")
+        formats = {}
+        for file_format, label in (
+            ("pdf", _("PDF files")),
+            ("png", _("PNG images")),
+            ("svg", _("SVG images")),
+        ):
+            file_filter = Gtk.FileFilter()
+            file_filter.set_name(label)
+            file_filter.add_pattern("*." + file_format)
+            file_filter.add_pattern("*." + file_format.upper())
+            chooser.add_filter(file_filter)
+            formats[file_filter] = file_format
+        try:
+            if chooser.run() != Gtk.ResponseType.ACCEPT:
+                return
+            file_format = formats[chooser.get_filter()]
+            filename = output_filename(chooser.get_filename(), file_format)
+            if (
+                os.path.exists(filename)
+                and not QuestionDialog2(
+                    _("File already exists"),
+                    _("Replace the existing file with the descendant tree?"),
+                    _("_Replace"),
+                    _("_Cancel"),
+                    parent=chooser,
+                ).run()
+            ):
+                return
+            try:
+                export_scene(snapshot, filename, file_format)
+            except OverflowError:
+                ErrorDialog(
+                    _("The descendant tree is too large for PNG"),
+                    _(
+                        "Export as PDF or SVG instead, or reduce the tree "
+                        "depth. PNG is limited to 32767 pixels per side "
+                        "and 256 MiB of uncompressed image data."
+                    ),
+                    parent=chooser,
+                )
+            except ValueError:
+                LOG.exception("Invalid descendant export geometry")
+                ErrorDialog(
+                    _("Could not export the descendant tree"),
+                    _("The tree dimensions or output format are invalid."),
+                    parent=chooser,
+                )
+            except (OSError, cairo.Error, MemoryError) as error:
+                LOG.exception("Could not export the descendant tree")
+                ErrorDialog(
+                    _("Could not export the descendant tree"),
+                    str(error),
+                    parent=chooser,
+                )
+        finally:
+            chooser.destroy()
+
+    def printview(self, *_args):
+        """Print the entire tree on one page using native GTK controls."""
+        snapshot = self._output_snapshot()
+        if snapshot is None:
+            return
+        operation = Gtk.PrintOperation()
+        operation.set_job_name(_("Descendants"))
+        operation.set_unit(Gtk.Unit.POINTS)
+        operation.set_n_pages(1)
+        operation.set_embed_page_setup(True)
+        page_setup = self.print_page_setup
+        if page_setup is None:
+            page_setup = Gtk.PageSetup()
+            if snapshot.width > snapshot.height:
+                page_setup.set_orientation(Gtk.PageOrientation.LANDSCAPE)
+        operation.set_default_page_setup(page_setup)
+        if self.print_settings is not None:
+            operation.set_print_settings(self.print_settings)
+        render_errors = []
+
+        def draw_page(print_operation, print_context, _page_number):
+            try:
+                draw_print_page(
+                    snapshot,
+                    print_context.get_cairo_context(),
+                    print_context.get_width(),
+                    print_context.get_height(),
+                )
+            except (cairo.Error, ValueError, MemoryError) as render_error:
+                LOG.exception("Could not render the descendant print page")
+                render_errors.append(render_error)
+                print_operation.cancel()
+
+        operation.connect("draw-page", draw_page)
+        try:
+            result = operation.run(
+                Gtk.PrintOperationAction.PRINT_DIALOG, self.uistate.window
+            )
+            if render_errors:
+                ErrorDialog(
+                    _("Could not print the descendant tree"),
+                    str(render_errors[0]),
+                    parent=self.uistate.window,
+                )
+            elif result == Gtk.PrintOperationResult.ERROR:
+                error = operation.get_error()
+                ErrorDialog(
+                    _("Could not print the descendant tree"),
+                    (
+                        str(error)
+                        if error
+                        else _("The printer could not complete the operation.")
+                    ),
+                    parent=self.uistate.window,
+                )
+            elif result == Gtk.PrintOperationResult.APPLY:
+                self.print_settings = operation.get_print_settings()
+                self.print_page_setup = operation.get_default_page_setup()
+        except GLib.Error as error:
+            LOG.exception("Could not print the descendant tree")
+            ErrorDialog(
+                _("Could not print the descendant tree"),
+                str(error),
+                parent=self.uistate.window,
+            )
 
     def person_rebuild(self, _dummy=None):
         self.format_helper.clear_cache()
