@@ -74,6 +74,19 @@ class PersonMenu:
             self._copy_person,
             person_handle,
         )
+        collapsed = self.view.is_descendants_collapsed(person_handle)
+        descendants = Gtk.MenuItem(
+            label=_("Expand descendants")
+            if collapsed
+            else _("Collapse descendants")
+        )
+        descendants.set_sensitive(
+            self.view.has_displayed_descendants(person_handle)
+        )
+        descendants.connect(
+            "activate", self._toggle_descendants, person_handle
+        )
+        self.menu.append(descendants)
         self._append_submenu(_("Spouses"), self._spouses(person), False)
         self._append_submenu(_("Siblings"), self._siblings(person), True)
         self._append_submenu(
@@ -214,3 +227,8 @@ class PersonMenu:
             Gdk.Display.get_default(), Gdk.SELECTION_CLIPBOARD
         )
         clipboard.set_text(self.format_helper.format_person(person, 11), -1)
+
+    def _toggle_descendants(
+        self, _item: Gtk.MenuItem, person_handle: str
+    ) -> None:
+        self.view.toggle_descendants(person_handle)

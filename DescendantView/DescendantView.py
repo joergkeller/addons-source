@@ -35,7 +35,11 @@ from gramps.gui.views.bookmarks import PersonBookmarks
 from descendant_canvas import DescendantCanvas
 from descendant_layout import direction_name
 from descendant_output import draw_print_page, export_scene, output_filename
-from descendant_tree import build_descendant_tree, build_parent_families
+from descendant_tree import (
+    build_descendant_tree,
+    build_parent_families,
+    collapse_descendants,
+)
 from person_box import PersonBoxFactory
 from person_menu import PersonMenu
 
@@ -81,6 +85,8 @@ class DescendantView(NavigationView):
         self.output_actions = None
         self.print_settings = None
         self.print_page_setup = None
+        self._collapsed_descendants = set()
+        self._tree_root_handle = None
         self.format_helper = FormattingHelper(dbstate, uistate)
         self.person_menu = PersonMenu(self, self.format_helper)
         self.box_factory = PersonBoxFactory(
@@ -182,7 +188,10 @@ class DescendantView(NavigationView):
             Gtk.PolicyType.AUTOMATIC,
         )
         self.canvas = DescendantCanvas(
-            self.box_factory, self.change_active, self.person_menu.popup
+            self.box_factory,
+            self.change_active,
+            self.person_menu.popup,
+            self.toggle_descendants,
         )
         self.scrolledwindow.add(self.canvas)
         return self.scrolledwindow
@@ -324,6 +333,9 @@ class DescendantView(NavigationView):
         if not self.active or self.canvas is None:
             return
         self.dirty = False
+        if handle != self._tree_root_handle:
+            self._collapsed_descendants.clear()
+            self._tree_root_handle = handle
         tree = build_descendant_tree(
             self.dbstate.db,
             handle,
@@ -331,13 +343,16 @@ class DescendantView(NavigationView):
             self.sort_children_partner,
             self.show_only_male_descendants,
         )
+        display_tree = collapse_descendants(
+            tree, self._collapsed_descendants
+        )
         parent_families = (
             build_parent_families(self.dbstate.db, tree, self.show_spouses)
             if self.show_parents
             else []
         )
         self.canvas.set_scene(
-            tree,
+            display_tree,
             direction_name(self.tree_direction),
             self.show_spouses,
             self.show_marriage_data,
@@ -347,6 +362,44 @@ class DescendantView(NavigationView):
         )
         self._update_output_actions()
         self.uistate.modify_statusbar(self.dbstate)
+
+    def is_descendants_collapsed(self, handle):
+        if (
+            handle not in self._collapsed_descendants
+            or self.canvas is None
+            or self.canvas.tree is None
+        ):
+            return False
+        stack = [self.canvas.tree]
+        while stack:
+            node = stack.pop()
+            if node.handle == handle:
+                return any(
+                    child.collapse_marker_for == handle
+                    for child in node.children
+                )
+            stack.extend(node.children)
+        return False
+
+    def has_displayed_descendants(self, handle):
+        if self.canvas is None or self.canvas.tree is None:
+            return False
+        stack = [self.canvas.tree]
+        while stack:
+            node = stack.pop()
+            if node.handle == handle:
+                return bool(node.children)
+            stack.extend(node.children)
+        return False
+
+    def toggle_descendants(self, handle):
+        if self.is_descendants_collapsed(handle):
+            self._collapsed_descendants.remove(handle)
+        elif self.has_displayed_descendants(handle):
+            self._collapsed_descendants.add(handle)
+        else:
+            return
+        self.goto_handle(self.get_active(), scroll_to_root=False)
 
     def _output_snapshot(self):
         if (

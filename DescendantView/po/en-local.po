@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DescendantView 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 13:38+0100\n"
+"POT-Creation-Date: 2027-01-01 18:50+0100\n"
 "PO-Revision-Date: 2026-12-29 23:22+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,244 +16,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: DescendantView/person_menu.py:67
-msgid "_Edit"
-msgstr "_Edit"
-
-#: DescendantView/person_menu.py:73
-msgid "_Copy"
-msgstr "_Copy"
-
-#: DescendantView/person_menu.py:77
-msgid "Spouses"
-msgstr "Spouses"
-
-#: DescendantView/person_menu.py:78
-msgid "Siblings"
-msgstr "Siblings"
-
-#: DescendantView/person_menu.py:80
-msgid "Children"
-msgstr "Children"
-
-#: DescendantView/person_menu.py:83
-msgid "Parents"
-msgstr "Parents"
-
-#: DescendantView/person_menu.py:86
-msgid "Related"
-msgstr "Related"
-
-#: DescendantView/person_menu.py:160
-msgid "_Previous"
-msgstr "_Previous"
-
-#: DescendantView/person_menu.py:161
-msgid "_Next"
-msgstr "_Next"
-
-#: DescendantView/person_menu.py:163
-msgid "_Home"
-msgstr "_Home"
-
-#: DescendantView/person_menu.py:175
-msgid "Set _Home Person"
-msgstr "Set _Home Person"
-
-#: DescendantView/DescendantView.py:68 DescendantView/DescendantView.py:394
-#: DescendantView/DescendantView.py:458 DescendantView/DescendantView.gpr.py:13
-#: DescendantView/DescendantView.gpr.py:23
+#: DescendantView/DescendantView.gpr.py:13
+#: DescendantView/DescendantView.gpr.py:23 DescendantView/DescendantView.py:73
+#: DescendantView/DescendantView.py:452 DescendantView/DescendantView.py:516
 msgid "Descendants"
 msgstr "Descendants"
-
-#: DescendantView/DescendantView.py:201
-msgid "Export Descendant View..."
-msgstr "Export Descendant View..."
-
-#: DescendantView/DescendantView.py:202
-msgid "Print Descendant View..."
-msgstr "Print Descendant View..."
-
-#: DescendantView/DescendantView.py:231
-msgid "Export the entire descendant tree"
-msgstr "Export the entire descendant tree"
-
-#: DescendantView/DescendantView.py:232
-msgid "Export..."
-msgstr "Export..."
-
-#: DescendantView/DescendantView.py:233
-msgid "Print the entire descendant tree"
-msgstr "Print the entire descendant tree"
-
-#: DescendantView/DescendantView.py:234
-msgid "Print..."
-msgstr "Print..."
-
-#: DescendantView/DescendantView.py:267
-msgid "Organize Bookmarks"
-msgstr "Organize Bookmarks"
-
-#: DescendantView/DescendantView.py:353
-msgid "No descendant tree to export or print"
-msgstr "No descendant tree to export or print"
-
-#: DescendantView/DescendantView.py:354
-msgid "Select a person to display a descendant tree first."
-msgstr "Select a person to display a descendant tree first."
-
-#: DescendantView/DescendantView.py:363 DescendantView/DescendantView.py:371
-msgid "Could not render the descendant tree"
-msgstr "Could not render the descendant tree"
-
-#: DescendantView/DescendantView.py:364
-msgid "The tree has no drawable content or invalid dimensions."
-msgstr "The tree has no drawable content or invalid dimensions."
-
-#: DescendantView/DescendantView.py:383
-msgid "Export Descendant View"
-msgstr "Export Descendant View"
-
-#: DescendantView/DescendantView.py:388 DescendantView/DescendantView.py:418
-msgid "_Cancel"
-msgstr "_Cancel"
-
-#: DescendantView/DescendantView.py:390
-msgid "_Export"
-msgstr "_Export"
-
-#: DescendantView/DescendantView.py:397
-msgid "PDF files"
-msgstr "PDF files"
-
-#: DescendantView/DescendantView.py:398
-msgid "PNG images"
-msgstr "PNG images"
-
-#: DescendantView/DescendantView.py:399
-msgid "SVG images"
-msgstr "SVG images"
-
-#: DescendantView/DescendantView.py:415
-msgid "File already exists"
-msgstr "File already exists"
-
-#: DescendantView/DescendantView.py:416
-msgid "Replace the existing file with the descendant tree?"
-msgstr "Replace the existing file with the descendant tree?"
-
-#: DescendantView/DescendantView.py:417
-msgid "_Replace"
-msgstr "_Replace"
-
-#: DescendantView/DescendantView.py:427
-msgid "The descendant tree is too large for PNG"
-msgstr "The descendant tree is too large for PNG"
-
-#: DescendantView/DescendantView.py:429
-msgid ""
-"Export as PDF or SVG instead, or reduce the tree depth. PNG is limited to "
-"32767 pixels per side and 256 MiB of uncompressed image data."
-msgstr ""
-"Export as PDF or SVG instead, or reduce the tree depth. PNG is limited to "
-"32767 pixels per side and 256 MiB of uncompressed image data."
-
-#: DescendantView/DescendantView.py:438 DescendantView/DescendantView.py:445
-msgid "Could not export the descendant tree"
-msgstr "Could not export the descendant tree"
-
-#: DescendantView/DescendantView.py:439
-msgid "The tree dimensions or output format are invalid."
-msgstr "The tree dimensions or output format are invalid."
-
-#: DescendantView/DescendantView.py:492 DescendantView/DescendantView.py:499
-#: DescendantView/DescendantView.py:513
-msgid "Could not print the descendant tree"
-msgstr "Could not print the descendant tree"
-
-#: DescendantView/DescendantView.py:503
-msgid "The printer could not complete the operation."
-msgstr "The printer could not complete the operation."
-
-#: DescendantView/DescendantView.py:662
-msgid "Show images"
-msgstr "Show images"
-
-#: DescendantView/DescendantView.py:668
-msgid "Show tags"
-msgstr "Show tags"
-
-#: DescendantView/DescendantView.py:674
-msgid "Show partner"
-msgstr "Show partner"
-
-#: DescendantView/DescendantView.py:689
-msgid "Sort children/partner"
-msgstr "Sort children/partner"
-
-#: DescendantView/DescendantView.py:695
-msgid "Show marriage data"
-msgstr "Show marriage data"
-
-#: DescendantView/DescendantView.py:701
-msgid "Show parents"
-msgstr "Show parents"
-
-#: DescendantView/DescendantView.py:724
-msgid "Show only male descendants"
-msgstr "Show only male descendants"
-
-#: DescendantView/DescendantView.py:728
-msgid ""
-"Hide female descendants and their branches. Descendants with unknown or "
-"other gender remain visible."
-msgstr ""
-"Hide female descendants and their branches. Descendants with unknown or "
-"other gender remain visible."
-
-#: DescendantView/DescendantView.py:707
-msgid "Tree style"
-msgstr "Tree style"
-
-#: DescendantView/DescendantView.py:710
-msgid "Standard"
-msgstr "Standard"
-
-#: DescendantView/DescendantView.py:710
-msgid "Compact"
-msgstr "Compact"
-
-#: DescendantView/DescendantView.py:710
-msgid "Expanded"
-msgstr "Expanded"
-
-#: DescendantView/DescendantView.py:714
-msgid "Tree direction"
-msgstr "Tree direction"
-
-#: DescendantView/DescendantView.py:718
-msgid "Vertical (↓)"
-msgstr "Vertical (↓)"
-
-#: DescendantView/DescendantView.py:719
-msgid "Vertical (↑)"
-msgstr "Vertical (↑)"
-
-#: DescendantView/DescendantView.py:720
-msgid "Horizontal (→)"
-msgstr "Horizontal (→)"
-
-#: DescendantView/DescendantView.py:721
-msgid "Horizontal (←)"
-msgstr "Horizontal (←)"
-
-#: DescendantView/DescendantView.py:726
-msgid "Tree depth"
-msgstr "Tree depth"
-
-#: DescendantView/DescendantView.py:731
-msgid "Layout"
-msgstr "Layout"
 
 #: DescendantView/DescendantView.gpr.py:14
 msgid "Charts"
@@ -263,6 +30,247 @@ msgstr "Charts"
 msgid "The view showing descendants of the selected person"
 msgstr "The view showing descendants of the selected person"
 
+#: DescendantView/DescendantView.py:214
+msgid "Export Descendant View..."
+msgstr "Export Descendant View..."
+
+#: DescendantView/DescendantView.py:215
+msgid "Print Descendant View..."
+msgstr "Print Descendant View..."
+
+#: DescendantView/DescendantView.py:244
+msgid "Export the entire descendant tree"
+msgstr "Export the entire descendant tree"
+
+#: DescendantView/DescendantView.py:245
+msgid "Export..."
+msgstr "Export..."
+
+#: DescendantView/DescendantView.py:246
+msgid "Print the entire descendant tree"
+msgstr "Print the entire descendant tree"
+
+#: DescendantView/DescendantView.py:247
+msgid "Print..."
+msgstr "Print..."
+
+#: DescendantView/DescendantView.py:280
+msgid "Organize Bookmarks"
+msgstr "Organize Bookmarks"
+
+#: DescendantView/DescendantView.py:411
+msgid "No descendant tree to export or print"
+msgstr "No descendant tree to export or print"
+
+#: DescendantView/DescendantView.py:412
+msgid "Select a person to display a descendant tree first."
+msgstr "Select a person to display a descendant tree first."
+
+#: DescendantView/DescendantView.py:421 DescendantView/DescendantView.py:429
+msgid "Could not render the descendant tree"
+msgstr "Could not render the descendant tree"
+
+#: DescendantView/DescendantView.py:422
+msgid "The tree has no drawable content or invalid dimensions."
+msgstr "The tree has no drawable content or invalid dimensions."
+
+#: DescendantView/DescendantView.py:441
+msgid "Export Descendant View"
+msgstr "Export Descendant View"
+
+#: DescendantView/DescendantView.py:446 DescendantView/DescendantView.py:476
+msgid "_Cancel"
+msgstr "_Cancel"
+
+#: DescendantView/DescendantView.py:448
+msgid "_Export"
+msgstr "_Export"
+
+#: DescendantView/DescendantView.py:455
+msgid "PDF files"
+msgstr "PDF files"
+
+#: DescendantView/DescendantView.py:456
+msgid "PNG images"
+msgstr "PNG images"
+
+#: DescendantView/DescendantView.py:457
+msgid "SVG images"
+msgstr "SVG images"
+
+#: DescendantView/DescendantView.py:473
+msgid "File already exists"
+msgstr "File already exists"
+
+#: DescendantView/DescendantView.py:474
+msgid "Replace the existing file with the descendant tree?"
+msgstr "Replace the existing file with the descendant tree?"
+
+#: DescendantView/DescendantView.py:475
+msgid "_Replace"
+msgstr "_Replace"
+
+#: DescendantView/DescendantView.py:485
+msgid "The descendant tree is too large for PNG"
+msgstr "The descendant tree is too large for PNG"
+
+#: DescendantView/DescendantView.py:487
+msgid ""
+"Export as PDF or SVG instead, or reduce the tree depth. PNG is limited to "
+"32767 pixels per side and 256 MiB of uncompressed image data."
+msgstr ""
+"Export as PDF or SVG instead, or reduce the tree depth. PNG is limited to "
+"32767 pixels per side and 256 MiB of uncompressed image data."
+
+#: DescendantView/DescendantView.py:496 DescendantView/DescendantView.py:503
+msgid "Could not export the descendant tree"
+msgstr "Could not export the descendant tree"
+
+#: DescendantView/DescendantView.py:497
+msgid "The tree dimensions or output format are invalid."
+msgstr "The tree dimensions or output format are invalid."
+
+#: DescendantView/DescendantView.py:550 DescendantView/DescendantView.py:557
+#: DescendantView/DescendantView.py:571
+msgid "Could not print the descendant tree"
+msgstr "Could not print the descendant tree"
+
+#: DescendantView/DescendantView.py:561
+msgid "The printer could not complete the operation."
+msgstr "The printer could not complete the operation."
+
+#: DescendantView/DescendantView.py:732
+msgid "Show images"
+msgstr "Show images"
+
+#: DescendantView/DescendantView.py:738
+msgid "Show tags"
+msgstr "Show tags"
+
+#: DescendantView/DescendantView.py:744
+msgid "Show partner"
+msgstr "Show partner"
+
+#: DescendantView/DescendantView.py:759
+msgid "Sort children/partner"
+msgstr "Sort children/partner"
+
+#: DescendantView/DescendantView.py:765
+msgid "Show marriage data"
+msgstr "Show marriage data"
+
+#: DescendantView/DescendantView.py:771
+msgid "Show parents"
+msgstr "Show parents"
+
+#: DescendantView/DescendantView.py:777
+msgid "Show only male descendants"
+msgstr "Show only male descendants"
+
+#: DescendantView/DescendantView.py:781
+msgid ""
+"Hide female descendants and their branches. Descendants with unknown or "
+"other gender remain visible."
+msgstr ""
+"Hide female descendants and their branches. Descendants with unknown or "
+"other gender remain visible."
+
+#: DescendantView/DescendantView.py:787
+msgid "Tree style"
+msgstr "Tree style"
+
+#: DescendantView/DescendantView.py:790
+msgid "Standard"
+msgstr "Standard"
+
+#: DescendantView/DescendantView.py:790
+msgid "Compact"
+msgstr "Compact"
+
+#: DescendantView/DescendantView.py:790
+msgid "Expanded"
+msgstr "Expanded"
+
+#: DescendantView/DescendantView.py:794
+msgid "Tree direction"
+msgstr "Tree direction"
+
+#: DescendantView/DescendantView.py:798
+msgid "Vertical (↓)"
+msgstr "Vertical (↓)"
+
+#: DescendantView/DescendantView.py:799
+msgid "Vertical (↑)"
+msgstr "Vertical (↑)"
+
+#: DescendantView/DescendantView.py:800
+msgid "Horizontal (→)"
+msgstr "Horizontal (→)"
+
+#: DescendantView/DescendantView.py:801
+msgid "Horizontal (←)"
+msgstr "Horizontal (←)"
+
+#: DescendantView/DescendantView.py:806
+msgid "Tree depth"
+msgstr "Tree depth"
+
+#: DescendantView/DescendantView.py:811
+msgid "Layout"
+msgstr "Layout"
+
 #: DescendantView/person_box.py:207
 msgid "Life status unknown"
 msgstr "Life status unknown"
+
+#: DescendantView/person_menu.py:67
+msgid "_Edit"
+msgstr "_Edit"
+
+#: DescendantView/person_menu.py:73
+msgid "_Copy"
+msgstr "_Copy"
+
+#: DescendantView/person_menu.py:79
+msgid "Expand descendants"
+msgstr "Expand descendants"
+
+#: DescendantView/person_menu.py:81
+msgid "Collapse descendants"
+msgstr "Collapse descendants"
+
+#: DescendantView/person_menu.py:90
+msgid "Spouses"
+msgstr "Spouses"
+
+#: DescendantView/person_menu.py:91
+msgid "Siblings"
+msgstr "Siblings"
+
+#: DescendantView/person_menu.py:93
+msgid "Children"
+msgstr "Children"
+
+#: DescendantView/person_menu.py:96
+msgid "Parents"
+msgstr "Parents"
+
+#: DescendantView/person_menu.py:99
+msgid "Related"
+msgstr "Related"
+
+#: DescendantView/person_menu.py:173
+msgid "_Previous"
+msgstr "_Previous"
+
+#: DescendantView/person_menu.py:174
+msgid "_Next"
+msgstr "_Next"
+
+#: DescendantView/person_menu.py:176
+msgid "_Home"
+msgstr "_Home"
+
+#: DescendantView/person_menu.py:188
+msgid "Set _Home Person"
+msgstr "Set _Home Person"

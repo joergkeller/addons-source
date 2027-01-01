@@ -179,11 +179,14 @@ Behaves like the standard Pedigree view:
   the history.
 - Navigating to a person that no longer exists shows an empty view.
 - Right-clicking a person box (or Ctrl-click on macOS) opens the Pedigree
-  view's person context menu: go to the person, **Edit**, **Copy**, submenus
-  to navigate to Spouses, Siblings, Children, Parents and Related persons
-  (persons with further children/parents in bold italics), then **Previous**,
-  **Next**, **Home** and **Set Home Person**. Right-clicks elsewhere do
-  nothing.
+  view's person context menu: go to the person, **Edit**, **Copy**,
+  **Collapse descendants** or **Expand descendants**, submenus to navigate to
+  Spouses, Siblings, Children, Parents and Related persons (persons with
+  further children/parents in bold italics), then **Previous**, **Next**,
+  **Home** and **Set Home Person**. The collapse/expand command is disabled
+  when the person has no displayed descendants. Collapsing replaces that
+  person's descendant branches with a clickable pill-shaped count marker. This state is
+  temporary. Right-clicks elsewhere do nothing.
 
 - Do not display unknown/empty descendants unless required by the selected
   layout or configuration.

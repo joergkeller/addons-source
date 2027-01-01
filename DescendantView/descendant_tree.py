@@ -20,13 +20,63 @@ class DescendantFamily:
 
 @dataclass
 class DescendantNode:
-    handle: str
+    handle: str | tuple[str, str]
     families: list[DescendantFamily] = field(default_factory=list)
+    collapse_marker_for: str | None = None
+    collapsed_count: int = 0
 
     @property
     def children(self) -> list["DescendantNode"]:
         """Return the descendants in family order."""
         return [child for family in self.families for child in family.children]
+
+
+def collapse_descendants(
+    tree: DescendantNode | None, handles: set[str]
+) -> DescendantNode | None:
+    """Return a display copy with selected descendant branches collapsed."""
+    if tree is None:
+        return None
+
+    def copy_node(node: DescendantNode) -> DescendantNode:
+        copied = DescendantNode(handle=node.handle)
+        if node.handle in handles and node.children:
+            descendants = list(node.children)
+            count = 0
+            while descendants:
+                descendant = descendants.pop()
+                count += 1
+                descendants.extend(descendant.children)
+            marker = DescendantNode(
+                handle=("collapsed", node.handle),
+                collapse_marker_for=node.handle,
+                collapsed_count=count,
+            )
+            marker_family = next(
+                family for family in node.families if family.children
+            )
+            for family in node.families:
+                children = [marker] if family is marker_family else []
+                copied.families.append(
+                    DescendantFamily(
+                        family.handle,
+                        family.partner_handle,
+                        children,
+                    )
+                )
+            return copied
+
+        copied.families = [
+            DescendantFamily(
+                family.handle,
+                family.partner_handle,
+                [copy_node(child) for child in family.children],
+            )
+            for family in node.families
+        ]
+        return copied
+
+    return copy_node(tree)
 
 
 def build_descendant_tree(

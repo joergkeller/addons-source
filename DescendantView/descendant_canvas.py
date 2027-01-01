@@ -43,11 +43,18 @@ class DescendantCanvas(Gtk.DrawingArea):
     ``on_person_menu(handle, event)`` when a person box is right-clicked.
     """
 
-    def __init__(self, box_factory, on_person_clicked, on_person_menu=None):
+    def __init__(
+        self,
+        box_factory,
+        on_person_clicked,
+        on_person_menu=None,
+        on_collapse_clicked=None,
+    ):
         super().__init__()
         self.box_factory = box_factory
         self.on_person_clicked = on_person_clicked
         self.on_person_menu = on_person_menu
+        self.on_collapse_clicked = on_collapse_clicked
         self.tree = None
         self.parent_families = []
         self.direction = None
@@ -57,6 +64,8 @@ class DescendantCanvas(Gtk.DrawingArea):
         self.partner_routes = []
         self.boxes = {}
         self.placement_handles: dict[PlacementKey, str] = {}
+        self.collapse_markers: dict[PlacementKey, str] = {}
+        self.collapse_marker_layouts = {}
         self.show_spouses = True
         self.show_marriage_data = True
         self.marriage_layouts = {}
@@ -95,6 +104,8 @@ class DescendantCanvas(Gtk.DrawingArea):
         self.partner_routes = []
         self.boxes = {}
         self.placement_handles = {}
+        self.collapse_markers = {}
+        self.collapse_marker_layouts = {}
         self.marriage_layouts = {}
         self.marriage_labels = {}
         self._scroll_to_root = scroll_to_root and tree is not None
@@ -113,6 +124,13 @@ class DescendantCanvas(Gtk.DrawingArea):
         while stack:
             node, depth = stack.pop()
             stack.extend((child, depth + 1) for child in node.children)
+            if node.collapse_marker_for is not None:
+                self.collapse_markers[node.handle] = node.collapse_marker_for
+                textlayout = PangoCairo.create_layout(context)
+                textlayout.set_font_description(font_desc)
+                textlayout.set_text("+%d" % node.collapsed_count, -1)
+                self.collapse_marker_layouts[node.handle] = textlayout
+                continue
             maxlines, allow_images = person_box_options(self.tree_style, depth)
             self.placement_handles[node.handle] = node.handle
             box = self.box_factory.create(
@@ -156,6 +174,9 @@ class DescendantCanvas(Gtk.DrawingArea):
                     self.boxes[key] = box
 
         sizes = {key: box.size for key, box in self.boxes.items()}
+        for key, textlayout in self.collapse_marker_layouts.items():
+            width, height = textlayout.get_pixel_size()
+            sizes[key] = (max(22, width + 12), max(22, height + 8))
         marriage_sizes = {
             handle: textlayout.get_pixel_size()
             for handle, textlayout in self.marriage_layouts.items()
@@ -269,7 +290,11 @@ class DescendantCanvas(Gtk.DrawingArea):
         handle = person_at(self.nodes, event.x, event.y)
         if is_right_click(event):
             self._clicks.reset()
-            if handle is None or self.on_person_menu is None:
+            if (
+                handle is None
+                or handle in self.collapse_markers
+                or self.on_person_menu is None
+            ):
                 return False
             self.on_person_menu(self.placement_handles[handle], event)
             return True
@@ -282,6 +307,10 @@ class DescendantCanvas(Gtk.DrawingArea):
         )
         if handle is None:
             return False
+        if handle in self.collapse_markers:
+            if self.on_collapse_clicked is not None:
+                self.on_collapse_clicked(self.collapse_markers[handle])
+            return True
         self.on_person_clicked(self.placement_handles[handle])
         return True
 
@@ -316,6 +345,11 @@ class DescendantCanvas(Gtk.DrawingArea):
         context.stroke()
 
         for handle, rect in self.nodes.items():
+            if handle in self.collapse_markers:
+                self._draw_collapse_marker(
+                    context, rect, self.collapse_marker_layouts[handle]
+                )
+                continue
             box = self.boxes.get(handle)
             if box is not None:
                 box.draw(context, *rect)
@@ -323,3 +357,29 @@ class DescendantCanvas(Gtk.DrawingArea):
         for handle, (x, y, _width, _height) in self.marriage_labels.items():
             context.move_to(x, y)
             PangoCairo.show_layout(context, self.marriage_layouts[handle])
+
+    @staticmethod
+    def _draw_collapse_marker(context, rect, textlayout):
+        x, y, width, height = rect
+        context.save()
+        context.new_path()
+        context.set_source_rgb(1, 1, 1)
+        radius = min(width, height) / 2 - 1
+        left, right = x + 1 + radius, x + width - 1 - radius
+        top, bottom = y + 1 + radius, y + height - 1 - radius
+        context.arc(right, top, radius, -math.pi / 2, 0)
+        context.arc(right, bottom, radius, 0, math.pi / 2)
+        context.arc(left, bottom, radius, math.pi / 2, math.pi)
+        context.arc(left, top, radius, math.pi, 3 * math.pi / 2)
+        context.close_path()
+        context.fill_preserve()
+        context.set_source_rgb(0, 0, 0)
+        context.set_line_width(1)
+        context.stroke()
+        text_width, text_height = textlayout.get_pixel_size()
+        context.move_to(
+            x + (width - text_width) / 2, y + (height - text_height) / 2
+        )
+        PangoCairo.show_layout(context, textlayout)
+        context.new_path()
+        context.restore()

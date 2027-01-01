@@ -19,7 +19,13 @@ ADDON_DIR = str(Path(__file__).resolve().parent.parent)
 if ADDON_DIR not in sys.path:
     sys.path.insert(0, ADDON_DIR)
 
-from descendant_tree import build_descendant_tree, build_parent_families
+from descendant_tree import (
+    DescendantFamily,
+    DescendantNode,
+    build_descendant_tree,
+    build_parent_families,
+    collapse_descendants,
+)
 import descendant_layout
 from tests.fakes import (
     FakeDb,
@@ -427,6 +433,7 @@ class TestGrampsCompatibility(unittest.TestCase):
             {
                 "build_descendant_tree": Mock(return_value="tree"),
                 "build_parent_families": Mock(return_value=["parents"]),
+                "collapse_descendants": lambda tree, _handles: tree,
                 "direction_name": lambda _value: "horizontal-right",
             },
         )
@@ -435,6 +442,8 @@ class TestGrampsCompatibility(unittest.TestCase):
             dirty=True,
             active=True,
             canvas=canvas,
+            _collapsed_descendants=set(),
+            _tree_root_handle=None,
             dbstate=SimpleNamespace(db=Mock()),
             tree_depth=3,
             tree_direction=2,
@@ -514,12 +523,14 @@ class TestDescendantTraversal(unittest.TestCase):
         people = {
             "root": FakePerson("root", ["family1"]),
             "child1": FakePerson("child1", ["family2"]),
-            "grand1": FakePerson("grand1"),
+            "grand1": FakePerson("grand1", ["family3"]),
             "child2": FakePerson("child2"),
+            "great1": FakePerson("great1"),
         }
         families = {
             "family1": FakeFamily("family1", ["child1", "child2", "child1"]),
             "family2": FakeFamily("family2", ["grand1"]),
+            "family3": FakeFamily("family3", ["great1"]),
         }
         self.db = FakeDb(people, families)
 
@@ -532,6 +543,89 @@ class TestDescendantTraversal(unittest.TestCase):
             ["child1", "child2"],
         )
         self.assertEqual(tree.children[0].children[0].handle, "grand1")
+
+    def test_collapsed_branch_uses_clickable_marker_without_mutating_tree(self):
+        tree = build_descendant_tree(self.db, "root", 4)
+
+        collapsed = collapse_descendants(tree, {"child1"})
+
+        marker = collapsed.children[0].children[0]
+        self.assertEqual(marker.handle, ("collapsed", "child1"))
+        self.assertEqual(marker.collapse_marker_for, "child1")
+        self.assertEqual(marker.collapsed_count, 2)
+        self.assertEqual(collapsed.children[1].handle, "child2")
+        self.assertEqual(
+            tree.children[0].children[0].children[0].handle, "great1"
+        )
+        for show_spouses in (False, True):
+            with self.subTest(show_spouses=show_spouses):
+                nodes = descendant_layout.layout_descendant_tree(
+                    collapsed,
+                    "horizontal-right",
+                    {marker.handle: (22, 22)},
+                    show_spouses=show_spouses,
+                )
+                self.assertIn(marker.handle, nodes)
+                self.assertTrue(
+                    descendant_layout.orthogonal_routes(
+                        collapsed,
+                        nodes,
+                        "horizontal-right",
+                        show_spouses=show_spouses,
+                    )
+                )
+
+    def test_counts_respect_depth_and_nested_collapses(self):
+        tree = build_descendant_tree(self.db, "root", 4)
+        collapsed = collapse_descendants(tree, {"root", "child1"})
+        self.assertEqual(collapsed.children[0].collapsed_count, 4)
+
+        expanded_root = collapse_descendants(tree, {"child1"})
+        self.assertEqual(expanded_root.children[0].children[0].collapsed_count, 2)
+        shallow = build_descendant_tree(self.db, "root", 2)
+        self.assertEqual(
+            collapse_descendants(shallow, {"root"}).children[0].collapsed_count,
+            2,
+        )
+
+    def test_collapse_toggle_rebuilds_same_root_and_expands_again(self):
+        tree = build_descendant_tree(self.db, "root", 4)
+        is_collapsed = load_method(
+            "DescendantView.py",
+            "DescendantView",
+            "is_descendants_collapsed",
+        )
+        has_descendants = load_method(
+            "DescendantView.py",
+            "DescendantView",
+            "has_displayed_descendants",
+        )
+        toggle = load_method(
+            "DescendantView.py", "DescendantView", "toggle_descendants"
+        )
+        view = SimpleNamespace(
+            _collapsed_descendants=set(),
+            canvas=SimpleNamespace(tree=tree),
+            get_active=Mock(return_value="root"),
+            goto_handle=Mock(),
+        )
+        view.is_descendants_collapsed = lambda handle: is_collapsed(
+            view, handle
+        )
+        view.has_displayed_descendants = lambda handle: has_descendants(
+            view, handle
+        )
+
+        toggle(view, "child1")
+
+        self.assertEqual(view._collapsed_descendants, {"child1"})
+        view.goto_handle.assert_called_once_with("root", scroll_to_root=False)
+        view.canvas.tree = collapse_descendants(
+            tree, view._collapsed_descendants
+        )
+        toggle(view, "child1")
+        self.assertEqual(view._collapsed_descendants, set())
+        self.assertEqual(view.goto_handle.call_count, 2)
 
     def test_gender_filter_prunes_female_branches_but_preserves_relatives(self):
         people = {
@@ -853,6 +947,168 @@ class TestDescendantTraversal(unittest.TestCase):
         self.assertEqual(
             tree.children[0].families[0].partner_handle, "partner"
         )
+
+
+class TestCollapseRendering(unittest.TestCase):
+    def test_count_labels_are_measured_in_all_directions_and_styles(self):
+        namespace = dict(vars(descendant_layout))
+        namespace["Gtk"] = SimpleNamespace(
+            StateFlags=SimpleNamespace(NORMAL=0)
+        )
+        textlayout = Mock()
+        textlayout.get_pixel_size.side_effect = lambda: (
+            9 * len(textlayout.set_text.call_args.args[0]), 18
+        )
+        namespace["PangoCairo"] = SimpleNamespace(
+            create_layout=Mock(return_value=textlayout)
+        )
+        prepare = load_method(
+            "descendant_canvas.py", "DescendantCanvas", "_prepare", namespace
+        )
+        set_scene = load_method(
+            "descendant_canvas.py", "DescendantCanvas", "set_scene"
+        )
+        for count in (25, 1000):
+            tree = DescendantNode(
+                "root",
+                [
+                    DescendantFamily(
+                        "family",
+                        "partner",
+                        [
+                            DescendantNode("child%d" % index)
+                            for index in range(count)
+                        ],
+                    )
+                ],
+            )
+            collapsed = collapse_descendants(tree, {"root"})
+            factory = Mock()
+            factory.create.return_value = SimpleNamespace(size=(180, 60))
+            canvas = SimpleNamespace(
+                box_factory=factory,
+                _clicks=Mock(),
+                set_size_request=Mock(),
+                queue_draw=Mock(),
+                get_style_context=Mock(),
+            )
+            for direction in descendant_layout.DIRECTIONS.values():
+                for style in (0, 1, 2):
+                    for spouses in (False, True):
+                        with self.subTest(
+                            count=count,
+                            direction=direction,
+                            style=style,
+                            spouses=spouses,
+                        ):
+                            factory.create.reset_mock()
+                            set_scene(
+                                canvas,
+                                collapsed,
+                                direction,
+                                show_spouses=spouses,
+                                show_marriage_data=False,
+                                tree_style=style,
+                            )
+                            prepare(canvas, Mock())
+                            textlayout.set_text.assert_called_with(
+                                "+%d" % count, -1
+                            )
+                            marker = ("collapsed", "root")
+                            self.assertEqual(
+                                canvas.nodes[marker][2:],
+                                (9 * len("+%d" % count) + 12, 26),
+                            )
+                            self.assertEqual(
+                                canvas.collapse_markers, {marker: "root"}
+                            )
+                            self.assertEqual(
+                                factory.create.call_count, 2 if spouses else 1
+                            )
+                            self.assertEqual(len(canvas.routes), 1)
+                            self.assertEqual(len(canvas.routes[0]), 3)
+
+    def test_marker_does_not_stroke_previous_partner_text_position(self):
+        try:
+            import cairo
+        except ImportError as error:
+            self.skipTest("Cairo is unavailable: %s" % error)
+        pango = Mock()
+        draw = load_method(
+            "descendant_canvas.py",
+            "DescendantCanvas",
+            "_draw_collapse_marker",
+            {"PangoCairo": pango},
+        )
+        surface = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None)
+        context = cairo.Context(surface)
+        context.set_line_width(2)
+        context.move_to(10, 10)
+        textlayout = SimpleNamespace(get_pixel_size=lambda: (30, 16))
+
+        draw(context, (100, 100, 50, 24), textlayout)
+
+        x, y, width, height = surface.ink_extents()
+        self.assertGreaterEqual(x, 100)
+        self.assertGreaterEqual(y, 100)
+        self.assertLessEqual(x + width, 150)
+        self.assertLessEqual(y + height, 124)
+        self.assertEqual(list(context.copy_path()), [])
+        self.assertEqual(context.get_line_width(), 2)
+        pango.show_layout.assert_called_once_with(context, textlayout)
+        image = cairo.ImageSurface(cairo.FORMAT_ARGB32, 160, 140)
+        image_context = cairo.Context(image)
+        image_context.set_source_surface(surface)
+        image_context.paint()
+        image.flush()
+        pixels = image.get_data()
+        stride = image.get_stride()
+
+        def alpha_at(x, y):
+            offset = y * stride + x * 4
+            pixel = int.from_bytes(pixels[offset:offset + 4], sys.byteorder)
+            return pixel >> 24
+
+        self.assertEqual(alpha_at(102, 102), 0)
+        self.assertEqual(alpha_at(125, 112), 255)
+
+    def test_count_marker_click_expands_without_person_navigation(self):
+        from hit_testing import PersonClickTracker, person_at
+
+        marker = ("collapsed", "root")
+        canvas = SimpleNamespace(
+            nodes={marker: (100, 100, 50, 24)},
+            collapse_markers={marker: "root"},
+            placement_handles={},
+            _clicks=PersonClickTracker(),
+            on_person_clicked=Mock(),
+            on_person_menu=Mock(),
+            on_collapse_clicked=Mock(),
+        )
+        namespace = {
+            "person_at": person_at,
+            "Gdk": SimpleNamespace(
+                EventType=SimpleNamespace(BUTTON_PRESS=1)
+            ),
+            "is_right_click": lambda event: event.button == 3,
+        }
+        press = load_method(
+            "descendant_canvas.py", "DescendantCanvas",
+            "cb_button_press", namespace,
+        )
+        release = load_method(
+            "descendant_canvas.py", "DescendantCanvas",
+            "cb_button_release", namespace,
+        )
+        event = SimpleNamespace(type=1, button=1, x=120, y=112)
+        press(canvas, None, event)
+        self.assertTrue(release(canvas, None, event))
+        canvas.on_collapse_clicked.assert_called_once_with("root")
+        canvas.on_person_clicked.assert_not_called()
+
+        event.button = 3
+        self.assertFalse(press(canvas, None, event))
+        canvas.on_person_menu.assert_not_called()
 
 
 class TestMarriageDisplay(unittest.TestCase):
