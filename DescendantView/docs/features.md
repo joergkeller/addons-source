@@ -17,10 +17,14 @@ Expanded tree styles, configured independently of the Pedigree view.
   **Descendant View** as the addon documentation name.
 - Use the selected person as the root node.
 - Display direct children and their descendants recursively.
+- **Show only male descendants** is off by default. When enabled, exclude
+  female descendants and their branches; retain descendants with unknown or
+  other gender and their branches. The root, partners and parents are not
+  filtered by gender.
 - Deduplicate descendants globally by person handle. A repeated person is
   shown only at its first occurrence in traversal order.
 - Use a default tree depth of 3 generations; allow configuration from depth 2
-  through 8 in every tree style.
+  through 12 in every tree style.
 - Provide **Tree style** in the Layout configuration, saved independently
   for Descendant View, with **Standard** as the default:
   - **Standard** displays name and
@@ -181,87 +185,9 @@ Behaves like the standard Pedigree view:
   **Next**, **Home** and **Set Home Person**. Right-clicks elsewhere do
   nothing.
 
-## Code Structure
-
-Each module has a single responsibility; GTK-free modules are unit tested.
-
-| Module | Responsibility | GTK |
-|--------|----------------|-----|
-| `descendant_tree.py` | Build the bounded, cycle-safe descendant and family tree and the generation -1 parent families | no |
-| `descendant_layout.py` | Tree-style detail/spacing policies, box sizes, partner and parent placement, orthogonal family routes, direction names | no |
-| `hit_testing.py` | Map pointer positions to persons; press/release click detection | no |
-| `person_box.py` | Style, measure and draw one Pedigree-style person box | yes |
-| `descendant_canvas.py` | Lay out and draw a tree; report person clicks and right-clicks via callbacks | yes |
-| `descendant_output.py` | Recorded full-tree output, Cairo PDF/PNG/SVG writing, single-page print fitting | no |
-| `person_menu.py` | Pedigree-style person context menu: edit, copy, relative and history navigation, home person | yes |
-| `DescendantView.py` | Gramps view: configuration, database signals, navigation | yes |
 - Do not display unknown/empty descendants unless required by the selected
   layout or configuration.
 - Keep tree-style settings independent of the Pedigree view's configuration.
-
-## Proposed Files
-
-- `DescendantView/DescendantView.py`
-- `DescendantView/DescendantView.gpr.py`
-- `DescendantView/descendant_tree.py`
-- `DescendantView/descendant_layout.py`
-- `DescendantView/hit_testing.py`
-- `DescendantView/person_box.py`
-- `DescendantView/person_menu.py`
-- `DescendantView/descendant_canvas.py`
-- `DescendantView/descendant_output.py`
-- `DescendantView/tests/test_descendant_tree.py`
-- `DescendantView/tests/test_hit_testing.py`
-- `DescendantView/tests/test_descendant_output.py`
-- `DescendantView/tests/test_descendant_canvas.py`
-- `DescendantView/po/template.pot`, once translatable strings are added
-- `DescendantView/docs/features.md`
-
-## Implementation Overview and Process
-
-### Implementation overview
-
-- `DescendantView.gpr.py` registers the Gramps 6.0 view. `DescendantView.py`
-  supplies the `NavigationView` integration, configuration, redraws and
-  database/UI signal handling.
-- `descendant_tree.py` builds a bounded descendant/family tree, including
-  displayed partners. `descendant_layout.py` measures and places boxes and
-  relationship routes in GTK-free geometry helpers for all four directions.
-- `descendant_canvas.py` measures content and draws the scene with Cairo in a
-  `Gtk.DrawingArea`, hosted in a `Gtk.ScrolledWindow`; it does not use a
-  `Gtk.Grid`. `hit_testing.py` keeps person-box click detection independent of
-  GTK.
-- `person_box.py` formats and draws person boxes using Gramps helpers, and
-  measures the marriage-symbol/date labels. The layout reserves space for
-  dated marriage labels only when both spouse and marriage-data display are
-  enabled.
-- The canvas measures each displayed occurrence separately so a person shown
-  both as a descendant and as a partner can have different Compact detail
-  levels without one box's measurements overwriting the other's.
-- Screen rendering and output share the prepared scene renderer. Cairo
-  recordings capture the complete tree independently of viewport clipping.
-  The output helper writes finalized files and fits recorded scenes to a
-  native print page; only screen drawing resizes or scrolls the widget.
-- `tests/` contains GTK-free traversal, layout, hit-testing, formatting and
-  configuration regression tests, plus output-geometry tests. Cairo export
-  and GTK scene/output tests run when those dependencies and a display are
-  available, otherwise they skip cleanly.
-
-### Change, test and sync process
-
-1. Make a focused change in the responsible module and add or update
-   regression tests for its behavior. Preserve unrelated worktree changes.
-2. Run:
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s DescendantView/tests -v`
-   - `python3 -m black --check --line-length 79` on the changed Python files.
-   - `git diff --check`.
-   - When a compatible local installation is available, verify actual
-     Gramps/GTK rendering and start-up as appropriate. Do not leave any test
-     or helper processes running.
-3. For local Gramps testing, sync the addon to its installed plugin directory:
-   `rsync -a --delete --exclude __pycache__ DescendantView/ "$HOME/Library/Application Support/gramps/gramps60/plugins/DescendantView/"`
-   The installed plugin is a copy, not a symlink. Restart Gramps after syncing
-   to load the changes.
 
 ## Explicitly Excluded from the Initial Plugin
 

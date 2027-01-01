@@ -158,12 +158,14 @@ class TestGrampsCompatibility(unittest.TestCase):
         values = dict(view_class.CONFIGSETTINGS)
         values["interface.descendantview-tree-style"] = 1
         values["interface.descendantview-show-spouses"] = True
+        values["interface.descendantview-show-only-male-descendants"] = True
         config.get.side_effect = values.__getitem__
         view_class.person_rebuild = Mock()
         view_class.change_db = Mock()
         view = view_class(Mock(), Mock(), Mock())
         self.assertEqual(view.tree_style, 1)
         self.assertTrue(view.show_spouses)
+        self.assertTrue(view.show_only_male_descendants)
         config.set.assert_not_called()
 
     def test_style_setting_is_connected_to_redraw_callback(self):
@@ -174,6 +176,10 @@ class TestGrampsCompatibility(unittest.TestCase):
         connect(view)
         view._config.connect.assert_any_call(
             "interface.descendantview-tree-style", view.cb_update_tree_style
+        )
+        view._config.connect.assert_any_call(
+            "interface.descendantview-show-only-male-descendants",
+            view.cb_update_show_only_male_descendants,
         )
 
     def test_database_signals_include_media_and_tags(self):
@@ -258,6 +264,10 @@ class TestGrampsCompatibility(unittest.TestCase):
                 "show_parents",
                 "interface.descendantview-show-parents",
             ),
+            (
+                "show_only_male_descendants",
+                "interface.descendantview-show-only-male-descendants",
+            ),
         ):
             with self.subTest(attribute=attribute):
                 callback = load_method(
@@ -321,19 +331,41 @@ class TestGrampsCompatibility(unittest.TestCase):
             3,
             "interface.descendantview-sort-children-partner",
         )
+        dialog.add_checkbox.assert_any_call(
+            gtk.Grid.return_value,
+            "Show only male descendants",
+            6,
+            "interface.descendantview-show-only-male-descendants",
+            tooltip=(
+                "Hide female descendants and their branches. Descendants "
+                "with unknown or other gender remain visible."
+            ),
+        )
         dialog.add_combo.assert_any_call(
             gtk.Grid.return_value,
             "Tree style",
-            6,
+            7,
             "interface.descendantview-tree-style",
             ((0, "Standard"), (1, "Compact"), (2, "Expanded")),
+        )
+        dialog.add_combo.assert_any_call(
+            gtk.Grid.return_value,
+            "Tree direction",
+            8,
+            "interface.descendantview-tree-direction",
+            (
+                (0, "Vertical (↓)"),
+                (1, "Vertical (↑)"),
+                (2, "Horizontal (→)"),
+                (3, "Horizontal (←)"),
+            ),
         )
         dialog.add_slider.assert_any_call(
             gtk.Grid.return_value,
             "Tree depth",
-            8,
+            12,
             "interface.descendantview-tree-depth",
-            (2, 8),
+            (2, 12),
         )
         source = Path(ADDON_DIR, "DescendantView.py").read_text(
             encoding="utf-8"
@@ -360,6 +392,10 @@ class TestGrampsCompatibility(unittest.TestCase):
             settings,
         )
         self.assertIn(("interface.descendantview-tree-style", 0), settings)
+        self.assertIn(
+            ("interface.descendantview-show-only-male-descendants", False),
+            settings,
+        )
 
     def test_partner_checkbox_tracks_config_and_disconnects_when_closed(self):
         panel = load_method(
@@ -405,6 +441,7 @@ class TestGrampsCompatibility(unittest.TestCase):
             tree_style=0,
             show_spouses=True,
             sort_children_partner=True,
+            show_only_male_descendants=True,
             show_marriage_data=True,
             show_parents=True,
             _update_output_actions=Mock(),
@@ -415,7 +452,7 @@ class TestGrampsCompatibility(unittest.TestCase):
 
         build_tree_mock = goto_handle.__globals__["build_descendant_tree"]
         build_tree_mock.assert_called_once_with(
-            view.dbstate.db, "root", 3, True
+            view.dbstate.db, "root", 3, True, True
         )
         canvas.set_scene.assert_called_once_with(
             "tree",
@@ -495,6 +532,85 @@ class TestDescendantTraversal(unittest.TestCase):
             ["child1", "child2"],
         )
         self.assertEqual(tree.children[0].children[0].handle, "grand1")
+
+    def test_gender_filter_prunes_female_branches_but_preserves_relatives(self):
+        people = {
+            "root": FakePerson(
+                "root", ["family"], ["parents"], gender=FakePerson.FEMALE
+            ),
+            "partner": FakePerson("partner", gender=FakePerson.FEMALE),
+            "parent": FakePerson("parent", gender=FakePerson.FEMALE),
+            "son": FakePerson("son", ["son-family"], gender=FakePerson.MALE),
+            "son-partner": FakePerson(
+                "son-partner", gender=FakePerson.FEMALE
+            ),
+            "daughter": FakePerson(
+                "daughter", ["daughter-family"], gender=FakePerson.FEMALE
+            ),
+            "unknown": FakePerson(
+                "unknown", ["unknown-family"], gender=FakePerson.UNKNOWN
+            ),
+            "other": FakePerson("other", gender=FakePerson.OTHER),
+            "grandson": FakePerson("grandson", gender=FakePerson.MALE),
+            "hidden-grandson": FakePerson(
+                "hidden-grandson", gender=FakePerson.MALE
+            ),
+            "unknown-grandson": FakePerson(
+                "unknown-grandson", gender=FakePerson.MALE
+            ),
+        }
+        families = {
+            "family": FakeFamily(
+                "family",
+                ["son", "daughter", "unknown", "other"],
+                father="partner",
+                mother="root",
+            ),
+            "parents": FakeFamily("parents", ["root"], mother="parent"),
+            "son-family": FakeFamily(
+                "son-family",
+                ["grandson"],
+                father="son",
+                mother="son-partner",
+            ),
+            "daughter-family": FakeFamily(
+                "daughter-family", ["hidden-grandson"], mother="daughter"
+            ),
+            "unknown-family": FakeFamily(
+                "unknown-family", ["unknown-grandson"], father="unknown"
+            ),
+        }
+        db = FakeDb(people, families)
+
+        for sort in (False, True):
+            with self.subTest(sort=sort):
+                tree = build_descendant_tree(db, "root", 3, sort, True)
+                self.assertEqual(tree.handle, "root")
+                self.assertEqual(tree.families[0].partner_handle, "partner")
+                self.assertEqual(
+                    [child.handle for child in tree.children],
+                    ["son", "unknown", "other"],
+                )
+                self.assertEqual(
+                    tree.children[0].children[0].handle, "grandson"
+                )
+                self.assertEqual(
+                    tree.children[0].families[0].partner_handle, "son-partner"
+                )
+                self.assertEqual(
+                    tree.children[1].children[0].handle, "unknown-grandson"
+                )
+                parents = build_parent_families(db, tree, True)
+                self.assertEqual(parents[0].parent_handles, ["parent"])
+
+        unfiltered = build_descendant_tree(db, "root", 3)
+        self.assertEqual(
+            [child.handle for child in unfiltered.children],
+            ["son", "daughter", "unknown", "other"],
+        )
+        self.assertEqual(
+            unfiltered.children[1].children[0].handle, "hidden-grandson"
+        )
 
     def test_sorting_orders_dated_slots_and_preserves_undated_positions(self):
         birth_events = {

@@ -52,16 +52,30 @@ class FakeEventRef:
 
 
 class FakePerson:
+    FEMALE = 0
+    MALE = 1
+    UNKNOWN = 2
+    OTHER = 3
+
     def __init__(
-        self, handle, family_handles=None, parent_handles=None, birth_ref=None
+        self,
+        handle,
+        family_handles=None,
+        parent_handles=None,
+        birth_ref=None,
+        gender=UNKNOWN,
     ):
         self.handle = handle
         self._family_handles = family_handles or []
         self._parent_handles = parent_handles or []
         self._birth_ref = birth_ref
+        self._gender = gender
 
     def get_handle(self):
         return self.handle
+
+    def get_gender(self):
+        return self._gender
 
     def get_family_handle_list(self):
         return self._family_handles

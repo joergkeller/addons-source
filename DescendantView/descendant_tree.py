@@ -30,7 +30,11 @@ class DescendantNode:
 
 
 def build_descendant_tree(
-    db, root_handle: str, max_depth: int, sort_children_partner: bool = False
+    db,
+    root_handle: str,
+    max_depth: int,
+    sort_children_partner: bool = False,
+    show_only_male_descendants: bool = False,
 ) -> DescendantNode | None:
     """Build a cycle-safe descendant tree rooted at a person handle."""
     if not root_handle:
@@ -95,6 +99,11 @@ def build_descendant_tree(
                     continue
                 child = db.get_person_from_handle(child_handle)
                 if child is None:
+                    continue
+                if (
+                    show_only_male_descendants
+                    and child.get_gender() == child.FEMALE
+                ):
                     continue
                 child_node = visit(child, depth + 1)
                 if child_node is not None:

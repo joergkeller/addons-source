@@ -219,6 +219,18 @@ msgstr "Heiratsdaten anzeigen"
 msgid "Show parents"
 msgstr "Eltern anzeigen"
 
+#: DescendantView/DescendantView.py:724
+msgid "Show only male descendants"
+msgstr "Nur männliche Nachkommen anzeigen"
+
+#: DescendantView/DescendantView.py:728
+msgid ""
+"Hide female descendants and their branches. Descendants with unknown or "
+"other gender remain visible."
+msgstr ""
+"Weibliche Nachkommen und ihre Nachkommenzweige ausblenden. Nachkommen mit "
+"unbekanntem oder anderem Geschlecht bleiben sichtbar."
+
 #: DescendantView/DescendantView.py:707
 msgid "Tree style"
 msgstr "Baumart"

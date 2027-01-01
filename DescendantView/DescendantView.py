@@ -61,6 +61,7 @@ class DescendantView(NavigationView):
         ("interface.descendantview-sort-children-partner", False),
         ("interface.descendantview-show-marriage-data", True),
         ("interface.descendantview-show-parents", True),
+        ("interface.descendantview-show-only-male-descendants", False),
     )
 
     def __init__(self, pdata, dbstate, uistate, nav_group=0):
@@ -110,6 +111,9 @@ class DescendantView(NavigationView):
         )
         self.show_parents = self._config.get(
             "interface.descendantview-show-parents"
+        )
+        self.show_only_male_descendants = self._config.get(
+            "interface.descendantview-show-only-male-descendants"
         )
         self.additional_uis.append(self.additional_ui)
         dbstate.connect("database-changed", self.change_db)
@@ -325,6 +329,7 @@ class DescendantView(NavigationView):
             handle,
             self.tree_depth,
             self.sort_children_partner,
+            self.show_only_male_descendants,
         )
         parent_families = (
             build_parent_families(self.dbstate.db, tree, self.show_spouses)
@@ -610,6 +615,14 @@ class DescendantView(NavigationView):
         )
         self.goto_handle(self.get_active())
 
+    def cb_update_show_only_male_descendants(
+        self, _client, _cnxn_id, _entry, _data
+    ):
+        self.show_only_male_descendants = self._config.get(
+            "interface.descendantview-show-only-male-descendants"
+        )
+        self.goto_handle(self.get_active())
+
     def config_connect(self):
         self._config.connect(
             "interface.descendantview-tree-depth",
@@ -646,6 +659,10 @@ class DescendantView(NavigationView):
         self._config.connect(
             "interface.descendantview-show-parents",
             self.cb_update_show_parents,
+        )
+        self._config.connect(
+            "interface.descendantview-show-only-male-descendants",
+            self.cb_update_show_only_male_descendants,
         )
 
     def _get_configure_page_funcs(self):
@@ -702,17 +719,27 @@ class DescendantView(NavigationView):
             5,
             "interface.descendantview-show-parents",
         )
+        configdialog.add_checkbox(
+            grid,
+            _("Show only male descendants"),
+            6,
+            "interface.descendantview-show-only-male-descendants",
+            tooltip=_(
+                "Hide female descendants and their branches. Descendants "
+                "with unknown or other gender remain visible."
+            ),
+        )
         configdialog.add_combo(
             grid,
             _("Tree style"),
-            6,
+            7,
             "interface.descendantview-tree-style",
             ((0, _("Standard")), (1, _("Compact")), (2, _("Expanded"))),
         )
         configdialog.add_combo(
             grid,
             _("Tree direction"),
-            7,
+            8,
             "interface.descendantview-tree-direction",
             (
                 (0, _("Vertical (↓)")),
@@ -724,8 +751,8 @@ class DescendantView(NavigationView):
         configdialog.add_slider(
             grid,
             _("Tree depth"),
-            8,
+            12,
             "interface.descendantview-tree-depth",
-            (2, 8),
+            (2, 12),
         )
         return _("Layout"), grid

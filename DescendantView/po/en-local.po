@@ -199,6 +199,18 @@ msgstr "Show marriage data"
 msgid "Show parents"
 msgstr "Show parents"
 
+#: DescendantView/DescendantView.py:724
+msgid "Show only male descendants"
+msgstr "Show only male descendants"
+
+#: DescendantView/DescendantView.py:728
+msgid ""
+"Hide female descendants and their branches. Descendants with unknown or "
+"other gender remain visible."
+msgstr ""
+"Hide female descendants and their branches. Descendants with unknown or "
+"other gender remain visible."
+
 #: DescendantView/DescendantView.py:707
 msgid "Tree style"
 msgstr "Tree style"
